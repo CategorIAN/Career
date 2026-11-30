@@ -58,12 +58,13 @@ class RoleAdmin(admin.ModelAdmin):
         "start_date",
         "end_date",
         "current",
+        "short_term",
         "starting_pay",
         "ending_pay",
         "pay_frequency",
         "is_public",
     )
-    list_filter = ("current", "is_public", "company")
+    list_filter = ("current", "short_term", "is_public", "company")
     search_fields = ("title", "company__name", "description")
     filter_horizontal = ("skills",)
     inlines = [RoleTaskInline, SupervisorInline]

@@ -116,7 +116,15 @@ class CompanyForm(forms.ModelForm):
 class RoleCoreEditForm(forms.ModelForm):
     class Meta:
         model = Role
-        fields = ["title", "company", "start_date", "end_date", "current", "is_public"]
+        fields = [
+            "title",
+            "company",
+            "start_date",
+            "end_date",
+            "current",
+            "short_term",
+            "is_public",
+        ]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "end_date": forms.DateInput(attrs={"type": "date"}),

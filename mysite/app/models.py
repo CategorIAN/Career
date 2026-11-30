@@ -331,6 +331,8 @@ class Role(models.Model):
 
     current = models.BooleanField(default=False)
 
+    short_term = models.BooleanField(default=False)
+
     starting_pay = models.DecimalField(
         max_digits=10,
         decimal_places=2,

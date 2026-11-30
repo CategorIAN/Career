@@ -572,6 +572,7 @@ class ResumeRoleDisplayTests(TestCase):
             company=Company.objects.create(name="Example Co"),
             title="Data Engineer",
             start_date=date(2024, 1, 1),
+            short_term=True,
             description="Hidden role description.",
             github_url="https://github.com/example/role",
             live_url="https://role.example.com",
@@ -585,6 +586,7 @@ class ResumeRoleDisplayTests(TestCase):
 
         self.assertNotContains(response, "Hidden role description.")
         self.assertContains(response, "Visible responsibility.")
+        self.assertContains(response, "Data Engineer [Short-term]")
         self.assertContains(
             response,
             'href="https://ian-kessler-career.onrender.com/">Website</a>',
@@ -615,6 +617,7 @@ class ExperienceDisplayModeTests(TestCase):
             title="Public Engineer",
             start_date=date(2024, 1, 1),
             end_date=date(2025, 1, 1),
+            short_term=True,
             description="Built reliable systems.",
             is_public=True,
         )
@@ -642,6 +645,7 @@ class ExperienceDisplayModeTests(TestCase):
 
         self.assertEqual(presentation_response.context["experience_mode"], "presentation")
         self.assertContains(presentation_response, "Responsibilities")
+        self.assertContains(presentation_response, "Public Engineer [Short-term]")
         self.assertContains(
             presentation_response,
             'href="https://public-company.example.com"',
@@ -721,6 +725,7 @@ class ExperienceEditingTests(TestCase):
     def test_administrator_can_edit_and_save_individual_sections(self) -> None:
         """Verifies the expected behavior."""
         self.client.force_login(self.administrator)
+        self.assertFalse(self.role.short_term)
 
         editing_response = self.client.get(reverse("experience"), {"mode": "editing"})
         core_response = self.client.post(
@@ -730,6 +735,7 @@ class ExperienceEditingTests(TestCase):
                 f"role-{self.role.pk}-core-company": self.company.pk,
                 f"role-{self.role.pk}-core-start_date": "2024-01-01",
                 f"role-{self.role.pk}-core-end_date": "",
+                f"role-{self.role.pk}-core-short_term": "on",
                 f"role-{self.role.pk}-core-is_public": "on",
             },
         )
@@ -770,6 +776,7 @@ class ExperienceEditingTests(TestCase):
         self.role.refresh_from_db()
         self.task.refresh_from_db()
         self.assertEqual(self.role.title, "Updated Title")
+        self.assertTrue(self.role.short_term)
         self.assertEqual(self.role.description, "Original description.")
         self.assertEqual(list(self.role.skills.all()), [self.other_skill])
         self.assertEqual(self.task.description, "Updated responsibility.")

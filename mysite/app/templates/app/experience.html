@@ -200,7 +200,7 @@
             {% for role in roles %}
                 <article class="experience-presentation-role">
                     <div class="experience-presentation-header">
-                        <h2>{{ role.title }}</h2>
+                        <h2>{{ role.title }}{% if role.short_term %} [Short-term]{% endif %}</h2>
                         <p class="experience-presentation-dates">
                             {{ role.start_date|date:"M Y" }}
                             {% if role.current %}
