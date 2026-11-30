@@ -2366,6 +2366,43 @@ def job_applications_view(request: Any) -> Any:
     )
 
 
+@xframe_options_sameorigin
+def companies_applied_view(request: Any) -> Any:
+    """Render submitted-application companies with user-selected table sorting."""
+    sort_field = request.GET.get("sort", "last_applied")
+    sort_direction = request.GET.get("direction", "desc")
+    ordering_by_sort = {
+        ("name", "asc"): ("name", "pk"),
+        ("name", "desc"): ("-name", "-pk"),
+        ("last_applied", "asc"): ("last_applied_at", "name", "pk"),
+        ("last_applied", "desc"): ("-last_applied_at", "name", "pk"),
+    }
+    if (sort_field, sort_direction) not in ordering_by_sort:
+        sort_field, sort_direction = "last_applied", "desc"
+    ordering = ordering_by_sort[(sort_field, sort_direction)]
+    companies = list(
+        Company.objects.filter(applications__submitted__isnull=False)
+        .annotate(last_applied_at=Max("applications__submitted"))
+        .order_by(*ordering)
+    )
+    companies_copy_payload = "\n".join(
+        f"{company.name}: {company.website}"
+        if company.website
+        else company.name
+        for company in companies
+    )
+    return render(
+        request,
+        "app/companies_applied.html",
+        {
+            "companies": companies,
+            "companies_copy_payload": companies_copy_payload,
+            "sort_field": sort_field,
+            "sort_direction": sort_direction,
+        },
+    )
+
+
 def application_details_view(request: Any) -> Any:
     """Executes this callable."""
     application = get_object_or_404(
@@ -2373,10 +2410,8 @@ def application_details_view(request: Any) -> Any:
         pk=request.GET.get("application_id"),
     )
     show_submit_modal = False
-    initial_submitted_date = (
-        timezone.localtime(application.submitted, USER_TIMEZONE).date()
-        if application.submitted is not None
-        else timezone.localdate(timezone=USER_TIMEZONE)
+    initial_submitted_date = application.submitted or timezone.localdate(
+        timezone=USER_TIMEZONE
     )
     submitted_form = ApplicationSubmittedForm(
         initial={"submitted_date": initial_submitted_date}
@@ -2390,14 +2425,7 @@ def application_details_view(request: Any) -> Any:
             submitted_form = ApplicationSubmittedForm(request.POST)
             if submitted_form.is_valid():
                 submitted_date = submitted_form.cleaned_data["submitted_date"]
-                application.submitted = (
-                    timezone.make_aware(
-                        datetime.combine(submitted_date, datetime.min.time()),
-                        USER_TIMEZONE,
-                    )
-                    if submitted_date is not None
-                    else None
-                )
+                application.submitted = submitted_date
                 application.save(update_fields=["submitted"])
                 return redirect(
                     f"{reverse('application_details')}?application_id={application.pk}"

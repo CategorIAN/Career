@@ -14,6 +14,7 @@ urlpatterns = [
     path("search-terms/", views.search_terms_view, name="search_terms"),
     path("job-search/", views.job_search_view, name="job_search"),
     path("job-postings/", views.job_postings_view, name="job_postings"),
+    path("companies-applied/", views.companies_applied_view, name="companies_applied"),
     path("emails/", views.emails_view, name="emails"),
     path(
         "emails/<str:message_id>/applications/",

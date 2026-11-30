@@ -532,11 +532,12 @@
                 </div>
             </div>
             <div class="nav-folder">
-                <button class="nav-folder-toggle{% if request.resolver_match.url_name == 'job_search' or request.resolver_match.url_name == 'job_postings' or request.resolver_match.url_name == 'job_applications' or request.resolver_match.url_name == 'emails' or request.resolver_match.url_name == 'freelancer_search' %} is-active{% endif %}" type="button" aria-expanded="false" aria-controls="finding-work-submenu">Finding Work</button>
+                <button class="nav-folder-toggle{% if request.resolver_match.url_name == 'job_search' or request.resolver_match.url_name == 'job_postings' or request.resolver_match.url_name == 'job_applications' or request.resolver_match.url_name == 'companies_applied' or request.resolver_match.url_name == 'emails' or request.resolver_match.url_name == 'freelancer_search' %} is-active{% endif %}" type="button" aria-expanded="false" aria-controls="finding-work-submenu">Finding Work</button>
                 <div id="finding-work-submenu" class="nav-submenu">
                     <a class="nav-link{% if request.resolver_match.url_name == 'job_search' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'job_search' %} aria-current="page"{% endif %} href="{% url 'job_search' %}">Job Search</a>
                     <a class="nav-link{% if request.resolver_match.url_name == 'job_postings' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'job_postings' %} aria-current="page"{% endif %} href="{% url 'job_postings' %}">Job Postings</a>
                     <a class="nav-link{% if request.resolver_match.url_name == 'job_applications' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'job_applications' %} aria-current="page"{% endif %} href="{% url 'job_applications' %}">Job Applications</a>
+                    <a class="nav-link{% if request.resolver_match.url_name == 'companies_applied' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'companies_applied' %} aria-current="page"{% endif %} href="{% url 'companies_applied' %}">Companies Applied</a>
                     <a class="nav-link{% if request.resolver_match.url_name == 'emails' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'emails' %} aria-current="page"{% endif %} href="{% url 'emails' %}">Emails</a>
                     <a class="nav-link{% if request.resolver_match.url_name == 'freelancer_search' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'freelancer_search' %} aria-current="page"{% endif %} href="{% url 'freelancer_search' %}">Freelancer Search</a>
                 </div>

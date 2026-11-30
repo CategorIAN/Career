@@ -1,0 +1,66 @@
+{% extends "app/base.html" %}
+
+{% block title %}Companies Applied{% endblock %}
+
+{% block content %}
+<style>
+    .companies-applied-sort {
+        display: inline-flex;
+        gap: 0.2rem;
+        margin-left: 0.35rem;
+    }
+
+    .companies-applied-sort a {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .companies-applied-sort a.is-active {
+        text-decoration: underline;
+    }
+</style>
+<section class="utility-page">
+    <h1>Companies Applied</h1>
+
+    <table class="project-results">
+        <thead>
+            <tr>
+                <th>
+                    Name
+                    <button type="button" class="copy-button" data-copy-source="companies-applied-names-copy-source">Copy All</button>
+                    <span class="companies-applied-sort" aria-label="Sort by name">
+                        <a href="?sort=name&amp;direction=asc"{% if sort_field == "name" and sort_direction == "asc" %} class="is-active" aria-current="true"{% endif %} aria-label="Sort Name ascending">&uarr;</a>
+                        <a href="?sort=name&amp;direction=desc"{% if sort_field == "name" and sort_direction == "desc" %} class="is-active" aria-current="true"{% endif %} aria-label="Sort Name descending">&darr;</a>
+                    </span>
+                </th>
+                <th>
+                    Last Applied
+                    <span class="companies-applied-sort" aria-label="Sort by last applied">
+                        <a href="?sort=last_applied&amp;direction=asc"{% if sort_field == "last_applied" and sort_direction == "asc" %} class="is-active" aria-current="true"{% endif %} aria-label="Sort Last Applied ascending">&uarr;</a>
+                        <a href="?sort=last_applied&amp;direction=desc"{% if sort_field == "last_applied" and sort_direction == "desc" %} class="is-active" aria-current="true"{% endif %} aria-label="Sort Last Applied descending">&darr;</a>
+                    </span>
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for company in companies %}
+                <tr>
+                    <td>
+                        {% if company.website %}
+                            <a href="{{ company.website }}" target="_blank" rel="noopener noreferrer">{{ company.name }}</a>
+                        {% else %}
+                            {{ company.name }}
+                        {% endif %}
+                    </td>
+                    <td>{{ company.last_applied_at|date:"M j, Y" }}</td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="2">No companies with submitted applications found.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <textarea id="companies-applied-names-copy-source" class="copy-source">{{ companies_copy_payload }}</textarea>
+</section>
+{% endblock %}

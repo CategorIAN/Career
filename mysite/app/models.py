@@ -300,7 +300,7 @@ class Company(SearchObservationStatisticsMixin, models.Model):
 
         if last_submitted is None:
             return None
-        return timezone.now() - last_submitted
+        return timezone.localdate() - last_submitted
 
     @property
     def last_applied_days(self) -> Any:
@@ -1537,7 +1537,7 @@ class SearchPath(SearchObservationStatisticsMixin, models.Model):
             )
             if not hasattr(self, "_hide_has_recent_company_application"):
                 has_recent_company_application = self.company.applications.filter(
-                    submitted__gte=cutoff
+                    submitted__gte=cutoff.date()
                 ).exists()
             if has_recent_company_application:
                 return True
@@ -1690,7 +1690,7 @@ class Application(models.Model):
 
     created = models.DateTimeField(auto_now_add=True)
 
-    submitted = models.DateTimeField(
+    submitted = models.DateField(
         null=True,
         blank=True,
     )

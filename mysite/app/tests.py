@@ -198,6 +198,7 @@ class NavigationTemplateTests(TestCase):
             "job_search",
             "job_postings",
             "job_applications",
+            "companies_applied",
             "emails",
             "freelancer_search",
             "contact",
@@ -256,6 +257,7 @@ class CareerAccessTests(TestCase):
             self.assertNotContains(response, folder_name)
         self.assertEqual(self.client.get(reverse("job_postings")).status_code, 403)
         self.assertEqual(self.client.post(reverse("job_postings")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("companies_applied")).status_code, 403)
         self.assertEqual(self.client.get(reverse("references")).status_code, 403)
         self.assertNotContains(response, "Residencies")
         self.assertEqual(self.client.get(reverse("residencies")).status_code, 403)
@@ -5879,6 +5881,126 @@ class JobPostingsPageTests(TestCase):
         self.assertFalse(job_posting.expired)
         self.assertFalse(job_posting.apply_to)
 
+class CompaniesAppliedPageTests(TestCase):
+    def setUp(self) -> None:
+        """Create an administrator for the private companies-applied page."""
+        self.administrator = get_user_model().objects.create_user(
+            username=settings.CAREER_ADMIN_USERNAME,
+            password="test-password",
+        )
+
+    def test_lists_submitted_application_companies_by_latest_submission(self) -> None:
+        """Lists each submitted-application company once, newest first."""
+        older_company = Company.objects.create(name="Older Company")
+        newer_company = Company.objects.create(
+            name="Newer Company",
+            website="https://newer-company.example.com",
+        )
+        unsent_company = Company.objects.create(name="Unsent Company")
+        now = timezone.localdate()
+
+        older_application = Application.objects.create(
+            job_posting=JobPosting.objects.create(
+                title="Older role",
+                company_name=older_company.name,
+            ),
+            company=older_company,
+            submitted=now - timedelta(days=3),
+        )
+        Application.objects.create(
+            job_posting=JobPosting.objects.create(
+                title="Older company's newer role",
+                company_name=older_company.name,
+            ),
+            company=older_company,
+            submitted=now - timedelta(days=1),
+        )
+        Application.objects.create(
+            job_posting=JobPosting.objects.create(
+                title="Newer role",
+                company_name=newer_company.name,
+            ),
+            company=newer_company,
+            submitted=now,
+        )
+        Application.objects.create(
+            job_posting=JobPosting.objects.create(
+                title="Unsent role",
+                company_name=unsent_company.name,
+            ),
+            company=unsent_company,
+        )
+
+        self.client.force_login(self.administrator)
+        response = self.client.get(reverse("companies_applied"))
+
+        companies = list(response.context["companies"])
+        self.assertEqual([company.name for company in companies], [newer_company.name, older_company.name])
+        self.assertEqual(companies[1].last_applied_at, older_application.submitted + timedelta(days=2))
+        self.assertContains(response, "Name")
+        self.assertContains(response, "Last Applied")
+        self.assertContains(
+            response,
+            'href="https://newer-company.example.com"',
+            html=False,
+        )
+        self.assertContains(
+            response,
+            'data-copy-source="companies-applied-names-copy-source"',
+            html=False,
+        )
+        self.assertContains(
+            response,
+            "Newer Company: https://newer-company.example.com",
+        )
+        self.assertNotContains(response, unsent_company.name)
+
+    def test_requires_career_administrator_access(self) -> None:
+        """Rejects anonymous access to the private applied-companies page."""
+        response = self.client.get(reverse("companies_applied"))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_supports_name_and_last_applied_sorting(self) -> None:
+        """Applies the requested sort order using safe, supported query parameters."""
+        alpha_company = Company.objects.create(name="Alpha Company")
+        zulu_company = Company.objects.create(name="Zulu Company")
+        now = timezone.localdate()
+        for company, submitted in (
+            (alpha_company, now),
+            (zulu_company, now - timedelta(days=1)),
+        ):
+            Application.objects.create(
+                job_posting=JobPosting.objects.create(
+                    title=f"{company.name} role",
+                    company_name=company.name,
+                ),
+                company=company,
+                submitted=submitted,
+            )
+
+        self.client.force_login(self.administrator)
+        name_desc_response = self.client.get(
+            reverse("companies_applied"),
+            {"sort": "name", "direction": "desc"},
+        )
+        last_applied_asc_response = self.client.get(
+            reverse("companies_applied"),
+            {"sort": "last_applied", "direction": "asc"},
+        )
+
+        self.assertEqual(
+            [company.name for company in name_desc_response.context["companies"]],
+            [zulu_company.name, alpha_company.name],
+        )
+        self.assertEqual(
+            [company.name for company in last_applied_asc_response.context["companies"]],
+            [zulu_company.name, alpha_company.name],
+        )
+        self.assertContains(name_desc_response, "?sort=name&amp;direction=asc")
+        self.assertContains(last_applied_asc_response, "?sort=last_applied&amp;direction=desc")
+
+
 class JobApplicationsPageTests(TestCase):
     def setUp(self) -> None:
         """Authenticates as the career administrator for private application pages."""
@@ -5908,21 +6030,21 @@ class JobApplicationsPageTests(TestCase):
                 title="Applied Older",
                 company_name="Company C",
             ),
-            submitted=datetime(2026, 1, 3, tzinfo=UTC),
+            submitted=date(2026, 1, 3),
         )
         applied_newer = Application.objects.create(
             job_posting=JobPosting.objects.create(
                 title="Applied Newer",
                 company_name="Company D",
             ),
-            submitted=datetime(2026, 1, 4, tzinfo=UTC),
+            submitted=date(2026, 1, 4),
         )
         accepted_application = Application.objects.create(
             job_posting=JobPosting.objects.create(
                 title="Applied Accepted",
                 company_name="Company Accepted",
             ),
-            submitted=datetime(2026, 1, 5, tzinfo=UTC),
+            submitted=date(2026, 1, 5),
             outcome=Application.Outcome.ACCEPTED,
         )
         rejected_application = Application.objects.create(
@@ -5930,7 +6052,7 @@ class JobApplicationsPageTests(TestCase):
                 title="Applied Rejected",
                 company_name="Company Rejected",
             ),
-            submitted=datetime(2026, 1, 6, tzinfo=UTC),
+            submitted=date(2026, 1, 6),
             outcome=Application.Outcome.REJECTED,
         )
         stopped_older = Application.objects.create(
@@ -6344,7 +6466,8 @@ class JobApplicationsPageTests(TestCase):
 
         self.assertRedirects(response, details_url)
         application.refresh_from_db()
-        self.assertEqual(timezone.localdate(application.submitted), date(2026, 10, 4))
+        self.assertEqual(application.submitted, date(2026, 10, 4))
+        self.assertNotIsInstance(application.submitted, datetime)
         submitted_response = self.client.get(details_url)
         self.assertContains(submitted_response, "Submitted")
 

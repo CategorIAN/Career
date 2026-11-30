@@ -259,7 +259,7 @@
                 >
                     <h3>{{ application.job_posting.title }}</h3>
                     <p>{{ application.job_posting.company_name }}</p>
-                    <p class="job-application-date">Submitted: {{ application.submitted|date:"M j, Y, g:i A" }}</p>
+                    <p class="job-application-date">Submitted: {{ application.submitted|date:"M j, Y" }}</p>
                     <p>Latest email: {{ application.last_email_type_display }}</p>
                     {% if application.stop_reason %}
                         <span class="job-application-stop-reason">{{ application.get_stop_reason_display }}</span>
