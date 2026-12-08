@@ -69,6 +69,17 @@ class RoleAdmin(admin.ModelAdmin):
     filter_horizontal = ("skills",)
     inlines = [RoleTaskInline, SupervisorInline]
 
+    def formfield_for_foreignkey(
+        self,
+        db_field: Any,
+        request: Any,
+        **kwargs: Any,
+    ) -> Any:
+        """Return the Role company selector with companies in alphabetical order."""
+        if db_field.name == "company":
+            kwargs["queryset"] = Company.objects.order_by("name", "pk")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
 
 class ProfessionalCompanyInline(admin.TabularInline):
     model = Professional.companies.through

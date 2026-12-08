@@ -1998,7 +1998,9 @@ def search_terms_view(request: Any) -> Any:
 def job_postings_view(request: Any) -> Any:
     """Executes this callable."""
     new_job_posting_form = JobPostingCreateForm()
+    edit_job_posting_form = JobPostingCreateForm(prefix="edit-posting")
     show_add_job_posting_modal = False
+    show_edit_job_posting_id: int | None = None
     if request.method == "POST":
         job_posting_id = request.POST.get("job_posting_id", "").strip()
         action = request.POST.get("action", "").strip()
@@ -2009,6 +2011,23 @@ def job_postings_view(request: Any) -> Any:
                 messages.success(request, "Job posting created.")
                 return redirect("job_postings")
             show_add_job_posting_modal = True
+        elif action == "update_posting":
+            job_posting = get_object_or_404(JobPosting, pk=job_posting_id)
+            edit_job_posting_form = JobPostingCreateForm(
+                request.POST,
+                instance=job_posting,
+                prefix="edit-posting",
+            )
+            if edit_job_posting_form.is_valid():
+                edit_job_posting_form.save()
+                messages.success(request, "Job posting updated.")
+                return redirect("job_postings")
+            show_edit_job_posting_id = job_posting.pk
+        elif action == "delete_posting":
+            job_posting = get_object_or_404(JobPosting, pk=job_posting_id)
+            job_posting.delete()
+            messages.success(request, "Job posting deleted.")
+            return redirect("job_postings")
         else:
             job_posting = JobPosting.objects.filter(pk=job_posting_id).first()
 
@@ -2077,7 +2096,9 @@ def job_postings_view(request: Any) -> Any:
             ),
             "do_not_apply_job_postings": job_postings.filter(apply_to=False),
             "new_job_posting_form": new_job_posting_form,
+            "edit_job_posting_form": edit_job_posting_form,
             "show_add_job_posting_modal": show_add_job_posting_modal,
+            "show_edit_job_posting_id": show_edit_job_posting_id,
         },
     )
 
@@ -3857,7 +3878,7 @@ def resume_view(request: Any) -> Any:
 
     projects = (
         Project.objects
-        .filter(is_public=True)
+        .filter(resume_ready=True)
         .prefetch_related("tasks")
         .order_by("sort_order", "-start_date", "title")
     )
@@ -4100,11 +4121,8 @@ def projects_view(request: Any) -> Any:
     else:
         projects_mode = "presentation"
 
-    projects = Project.objects
-    if not is_administrator:
-        projects = projects.filter(is_public=True)
     projects = (
-        projects
+        Project.objects.filter(is_public=True)
         .prefetch_related(
             Prefetch(
                 "tasks",

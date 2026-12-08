@@ -597,6 +597,24 @@ class ResumeRoleDisplayTests(TestCase):
         self.assertContains(response, 'href="https://github.com/example/role">[GitHub]</a>', html=False)
         self.assertContains(response, 'href="https://role.example.com">[Live]</a>', html=False)
 
+    def test_resume_displays_only_resume_ready_projects(self) -> None:
+        """Shows projects based solely on their resume-ready setting."""
+        resume_project = Project.objects.create(
+            title="Resume Ready Project",
+            resume_ready=True,
+            is_public=False,
+        )
+        Project.objects.create(
+            title="Public but Not Resume Ready Project",
+            resume_ready=False,
+            is_public=True,
+        )
+
+        response = self.client.get(reverse("resume"))
+
+        self.assertContains(response, resume_project.title)
+        self.assertNotContains(response, "Public but Not Resume Ready Project")
+
 
 class ExperienceDisplayModeTests(TestCase):
     def setUp(self) -> None:
@@ -887,8 +905,10 @@ class ProjectDisplayModeTests(TestCase):
 
         self.assertEqual(tools_response.context["projects_mode"], "application_tools")
         self.assertContains(tools_response, "Copy All")
+        self.assertNotContains(tools_response, self.private_project.title)
         self.assertEqual(presentation_response.context["projects_mode"], "presentation")
         self.assertNotContains(presentation_response, "Copy All")
+        self.assertNotContains(presentation_response, self.private_project.title)
         self.assertEqual(editing_response.context["projects_mode"], "editing")
         self.assertContains(editing_response, "Save Project Details")
         self.assertContains(editing_response, "Save Project Tasks")
@@ -5702,14 +5722,14 @@ class JobPostingsPageTests(TestCase):
         self.assertContains(response, 'id="job-posting-see-posting"', html=False)
         self.assertContains(response, 'id="job-posting-ai-explanation-panel"', html=False)
         self.assertContains(response, "Mark Expired")
-        self.assertContains(response, 'id="job-posting-apply-to"', html=False)
-        self.assertContains(
-            response,
-            'id="job-posting-ai-recommend-apply" disabled',
-            html=False,
-        )
+        self.assertContains(response, 'id="job-posting-edit-button"', html=False)
+        self.assertContains(response, 'id="job-posting-edit-panel"', html=False)
+        self.assertContains(response, "Edit Posting")
+        self.assertContains(response, "Delete")
+        self.assertNotContains(response, 'id="job-posting-apply-to"', html=False)
+        self.assertNotContains(response, 'id="job-posting-ai-recommend-apply"', html=False)
         self.assertContains(response, "AI Evaluate")
-        self.assertContains(response, 'class="job-posting-apply-to-field"', html=False)
+        self.assertNotContains(response, 'class="job-posting-apply-to-field"', html=False)
         self.assertContains(response, 'detailModal.classList.add("explanation-open")', html=False)
         self.assertEqual(
             [posting.pk for posting in response.context["undecided_job_postings"]],
@@ -5790,6 +5810,81 @@ class JobPostingsPageTests(TestCase):
         self.assertRedirects(response, reverse("job_postings"))
         job_posting.refresh_from_db()
         self.assertTrue(job_posting.apply_to)
+
+    def test_job_postings_can_edit_a_posting_from_the_detail_modal(self) -> None:
+        """Updates only the posting fields exposed by the edit panel."""
+        job_posting = JobPosting.objects.create(
+            title="Original Title",
+            company_name="Original Company",
+            url="https://example.com/original",
+            description="Original description.",
+            apply_to=True,
+            ai_recommend_apply=True,
+        )
+
+        response = self.client.post(
+            reverse("job_postings"),
+            {
+                "job_posting_id": job_posting.pk,
+                "action": "update_posting",
+                "edit-posting-title": "Updated Title",
+                "edit-posting-company_name": "Updated Company",
+                "edit-posting-url": "https://example.com/updated",
+                "edit-posting-description": "Updated description.",
+            },
+        )
+
+        self.assertRedirects(response, reverse("job_postings"))
+        job_posting.refresh_from_db()
+        self.assertEqual(job_posting.title, "Updated Title")
+        self.assertEqual(job_posting.company_name, "Updated Company")
+        self.assertEqual(job_posting.url, "https://example.com/updated")
+        self.assertEqual(job_posting.description, "Updated description.")
+        self.assertTrue(job_posting.apply_to)
+        self.assertTrue(job_posting.ai_recommend_apply)
+
+    def test_job_posting_edit_modal_preserves_invalid_submission(self) -> None:
+        """Renders errors while reopening the detail and edit panels."""
+        job_posting = JobPosting.objects.create(
+            title="Original Title",
+            company_name="Original Company",
+        )
+
+        response = self.client.post(
+            reverse("job_postings"),
+            {
+                "job_posting_id": job_posting.pk,
+                "action": "update_posting",
+                "edit-posting-title": "",
+                "edit-posting-company_name": "Updated Company",
+                "edit-posting-url": "not-a-url",
+                "edit-posting-description": "Updated description.",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["show_edit_job_posting_id"], job_posting.pk)
+        self.assertContains(response, "Enter a valid URL.")
+        self.assertContains(response, 'value="Updated Company"', html=False)
+        self.assertEqual(JobPosting.objects.get(pk=job_posting.pk).title, "Original Title")
+
+    def test_job_postings_can_delete_a_posting_from_the_edit_modal(self) -> None:
+        """Deletes the selected posting through the edit panel."""
+        job_posting = JobPosting.objects.create(
+            title="Delete Me",
+            company_name="Example Co",
+        )
+
+        response = self.client.post(
+            reverse("job_postings"),
+            {
+                "job_posting_id": job_posting.pk,
+                "action": "delete_posting",
+            },
+        )
+
+        self.assertRedirects(response, reverse("job_postings"))
+        self.assertFalse(JobPosting.objects.filter(pk=job_posting.pk).exists())
 
     @patch("app.views.evaluate_job_posting")
     def test_job_postings_ai_evaluation_updates_recommendation_and_decision(
