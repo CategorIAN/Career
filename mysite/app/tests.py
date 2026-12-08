@@ -5726,10 +5726,10 @@ class JobPostingsPageTests(TestCase):
         self.assertContains(response, 'id="job-posting-edit-panel"', html=False)
         self.assertContains(response, "Edit Posting")
         self.assertContains(response, "Delete")
-        self.assertNotContains(response, 'id="job-posting-apply-to"', html=False)
+        self.assertContains(response, 'id="job-posting-apply-to"', html=False)
         self.assertNotContains(response, 'id="job-posting-ai-recommend-apply"', html=False)
         self.assertContains(response, "AI Evaluate")
-        self.assertNotContains(response, 'class="job-posting-apply-to-field"', html=False)
+        self.assertContains(response, 'class="job-posting-apply-to-field"', html=False)
         self.assertContains(response, 'detailModal.classList.add("explanation-open")', html=False)
         self.assertEqual(
             [posting.pk for posting in response.context["undecided_job_postings"]],

@@ -127,6 +127,19 @@
         margin-top: 0.35rem !important;
     }
 
+    .job-posting-apply-to-field {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.5rem;
+        color: #555;
+        font-size: 0.8rem;
+    }
+
+    .job-posting-apply-to-field select {
+        font-size: inherit;
+    }
+
     .job-posting-detail-actions {
         display: grid;
         gap: 0.5rem;
@@ -334,6 +347,14 @@
             <div>
                 <h2 id="job-posting-detail-title"></h2>
                 <p id="job-posting-detail-company" class="job-posting-detail-company"></p>
+                <div class="job-posting-apply-to-field">
+                    <label for="job-posting-apply-to">Apply To</label>
+                    <select id="job-posting-apply-to" name="apply_to" form="job-posting-decision-form">
+                        <option value="unknown">Unknown</option>
+                        <option value="true">Yes</option>
+                        <option value="false">No</option>
+                    </select>
+                </div>
             </div>
             <div class="job-posting-detail-actions">
                 <div class="job-posting-primary-actions">
@@ -396,6 +417,7 @@
         const decisionForm = document.getElementById("job-posting-decision-form");
         const decisionId = document.getElementById("job-posting-decision-id");
         const decisionAction = document.getElementById("job-posting-decision-action");
+        const applyToSelect = document.getElementById("job-posting-apply-to");
         const editButton = document.getElementById("job-posting-edit-button");
         const editPanelClose = document.getElementById("job-posting-edit-close");
         const editId = document.getElementById("job-posting-edit-id");
@@ -480,6 +502,7 @@
             seePosting.hidden = !card.dataset.url;
             decisionId.value = card.dataset.jobPostingId;
             decisionAction.value = "";
+            applyToSelect.value = card.dataset.applyTo;
             markExpiredButton.textContent = card.dataset.expired === "true"
                 ? "Unmark Expired"
                 : "Mark Expired";
@@ -530,6 +553,10 @@
         });
         aiEvaluateButton.addEventListener("click", () => {
             decisionAction.value = "evaluate_job_posting";
+        });
+        applyToSelect.addEventListener("change", () => {
+            decisionAction.value = "update_apply_to";
+            decisionForm.requestSubmit();
         });
 
         let draggedCard = null;
