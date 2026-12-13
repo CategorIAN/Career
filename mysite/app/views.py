@@ -763,7 +763,7 @@ def _create_platform_skills_for_skill(skill: Any) -> None:
     )
 
 
-def skill_formset_view(request: Any) -> Any:
+def skill_formset_view(request: Any, *, portfolio_editing: bool=False) -> Any:
     """Executes this callable."""
     selected_skill_id = request.POST.get("skill_id") or request.GET.get("skill_id", "")
     selected_skill_id = selected_skill_id.strip()
@@ -1072,6 +1072,15 @@ def skill_formset_view(request: Any) -> Any:
             "selected_skill_platform_skill_formset": selected_skill_platform_skill_formset,
             "current_date": current_date,
             "one_year_ago_date": _one_year_ago(current_date),
+            "portfolio_editing": portfolio_editing,
+            "show_skills_mode_switch": portfolio_editing,
+            "skills_mode": "editing" if portfolio_editing else "",
+            "skills_page_url": (
+                reverse("portfolio_skills") + "?mode=editing"
+                if portfolio_editing
+                else reverse("skills")
+            ),
+            "skills_query_separator": "&" if portfolio_editing else "?",
         },
     )
 
@@ -4014,6 +4023,159 @@ def experience_view(request: Any) -> Any:
             "show_experience_mode_switch": is_administrator,
         },
     )
+
+
+@xframe_options_sameorigin
+def portfolio_skills_view(request: Any) -> Any:
+    """Render public skills or the administrator's tools for managing them."""
+    is_administrator = is_career_administrator(request.user)
+    skill_grid = []
+    if is_administrator:
+        requested_mode = request.GET.get("mode")
+        if requested_mode in {
+            "presentation",
+            "application_tools",
+            "editing",
+            "editing_grid",
+        }:
+            request.session["portfolio_skills_display_mode"] = requested_mode
+        skills_mode = request.session.get(
+            "portfolio_skills_display_mode",
+            "presentation",
+        )
+    else:
+        skills_mode = "presentation"
+
+    if skills_mode == "editing":
+        return skill_formset_view(request, portfolio_editing=True)
+
+    if skills_mode == "presentation":
+        role_queryset = Role.objects.select_related("company").order_by(
+            "-start_date",
+            "title",
+            "pk",
+        )
+        project_queryset = Project.objects.order_by("sort_order", "title", "pk")
+        if not is_administrator:
+            role_queryset = role_queryset.filter(is_public=True)
+            project_queryset = project_queryset.filter(is_public=True)
+        skills = (
+            Skill.objects.filter(rating__gt=0)
+            .prefetch_related(
+                Prefetch("role_set", queryset=role_queryset, to_attr="used_roles"),
+                Prefetch("projects", queryset=project_queryset, to_attr="used_projects"),
+                Prefetch(
+                    "courses",
+                    queryset=Course.objects.select_related("education__school").order_by(
+                        "sort_order",
+                        "title",
+                        "pk",
+                    ),
+                    to_attr="used_courses",
+                ),
+            )
+            .order_by("-rating", "name", "pk")
+        )
+        for skill in skills:
+            skill.word_cloud_size = 1 + ((skill.rating - 1) * 0.45)
+    elif skills_mode == "editing_grid":
+        skills = list(Skill.objects.order_by("name", "pk"))
+        configured_types = list(Skill.SKILL_TYPES)
+        configured_type_values = {value for value, _ in configured_types}
+        additional_types = sorted(
+            {
+                skill.type
+                for skill in skills
+                if skill.type and skill.type not in configured_type_values
+            }
+        )
+        skill_types = [("", "Unspecified"), *configured_types]
+        skill_types.extend((skill_type, skill_type) for skill_type in additional_types)
+        skill_grid = []
+        for resume_ready, resume_label in (
+            (True, "Resume ready"),
+            (False, "Not resume ready"),
+        ):
+            type_rows = []
+            for skill_type, skill_type_label in skill_types:
+                cells = []
+                for rating in range(5, -1, -1):
+                    cells.append(
+                        {
+                            "rating": rating,
+                            "skills": [
+                                skill
+                                for skill in skills
+                                if skill.rating == rating
+                                and skill.type == skill_type
+                                and skill.resume_ready is resume_ready
+                            ],
+                        }
+                    )
+                type_rows.append(
+                    {
+                        "type": skill_type,
+                        "type_label": skill_type_label,
+                        "cells": cells,
+                    }
+                )
+            skill_grid.append(
+                {
+                    "resume_ready": resume_ready,
+                    "label": resume_label,
+                    "type_rows": type_rows,
+                }
+            )
+    else:
+        skills = Skill.objects.order_by("-rating", "name", "pk")
+    if skills_mode == "application_tools":
+        skills = skills.order_by("type", "-rating", "name", "pk")
+        for skill in skills:
+            skill.copy_payload = skill.name
+    return render(
+        request,
+        "app/portfolio_skills.html",
+        {
+            "skills": skills,
+            "skill_grid": skill_grid,
+            "skills_mode": skills_mode,
+            "show_skills_mode_switch": is_administrator,
+        },
+    )
+
+
+@require_POST
+def update_portfolio_skill_grid_view(request: Any) -> JsonResponse:
+    """Update a skill's grid dimensions for the career administrator."""
+    if not is_career_administrator(request.user):
+        return JsonResponse({"error": "Unauthorized."}, status=403)
+
+    try:
+        payload = json.loads(request.body)
+        skill_id = int(payload["skill_id"])
+        rating = int(payload["rating"])
+        skill_type = payload["type"]
+        resume_ready = payload["resume_ready"]
+    except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+        return JsonResponse({"error": "Invalid grid update."}, status=400)
+
+    if (
+        isinstance(skill_type, bool)
+        or not isinstance(skill_type, str)
+        or isinstance(resume_ready, bool) is False
+    ):
+        return JsonResponse({"error": "Invalid grid update."}, status=400)
+
+    skill = get_object_or_404(Skill, pk=skill_id)
+    skill.rating = rating
+    skill.type = skill_type
+    skill.resume_ready = resume_ready
+    try:
+        skill.full_clean()
+    except ValidationError as error:
+        return JsonResponse({"errors": error.message_dict}, status=400)
+    skill.save(update_fields=["rating", "type", "resume_ready"])
+    return JsonResponse({"message": "Skill updated."})
 
 
 @require_POST

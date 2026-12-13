@@ -185,11 +185,11 @@ class NavigationTemplateTests(TestCase):
             "experience",
             "residencies",
             "projects",
+            "portfolio_skills",
             "courses",
             "features",
             "platforms",
             "companies",
-            "skills",
             "project_management",
             "professionals",
             "recruiters",
@@ -249,10 +249,16 @@ class CareerAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "app/home.html")
         self.assertNotContains(response, ">Portfolio</button>", html=False)
-        for destination in ("contact",):
-            self.assertEqual(response.content.decode().count(f'href="{reverse(destination)}"'), 1)
+        self.assertEqual(
+            response.content.decode().count(f'href="{reverse("contact")}"'),
+            2,
+        )
         for destination in ("resume", "experience", "projects", "courses"):
             self.assertEqual(response.content.decode().count(f'href="{reverse(destination)}"'), 2)
+        self.assertEqual(
+            response.content.decode().count(f'href="{reverse("portfolio_skills")}"'),
+            1,
+        )
         for folder_name in ("Management", "Networking", "Finding Work"):
             self.assertNotContains(response, folder_name)
         self.assertEqual(self.client.get(reverse("job_postings")).status_code, 403)
@@ -262,6 +268,7 @@ class CareerAccessTests(TestCase):
         self.assertNotContains(response, "Residencies")
         self.assertEqual(self.client.get(reverse("residencies")).status_code, 403)
         self.assertEqual(self.client.get(reverse("contact")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("portfolio_skills")).status_code, 200)
         self.assertEqual(self.client.get(reverse("admin:login")).status_code, 200)
 
     def test_administrator_keeps_the_home_view(self) -> None:
@@ -296,6 +303,12 @@ class CareerAccessTests(TestCase):
                 html=False,
             )
             self.assertEqual(self.client.get(reverse(destination)).status_code, 200)
+        self.assertContains(
+            response,
+            f'href="{reverse("portfolio_skills")}"',
+            html=False,
+        )
+        self.assertEqual(self.client.get(reverse("portfolio_skills")).status_code, 200)
 
     def test_other_signed_in_user_is_limited_to_portfolio(self) -> None:
         """Verifies the expected behavior."""
@@ -305,7 +318,7 @@ class CareerAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Portfolio")
-        for destination in ("resume", "experience", "projects", "courses", "contact"):
+        for destination in ("resume", "experience", "projects", "portfolio_skills", "courses", "contact"):
             self.assertEqual(response.content.decode().count(f'href="{reverse(destination)}"'), 1)
         self.assertNotContains(response, "Management")
         self.assertEqual(self.client.get(reverse("skills")).status_code, 403)
@@ -314,6 +327,218 @@ class CareerAccessTests(TestCase):
         self.assertNotContains(response, "Residencies")
         self.assertEqual(self.client.get(reverse("residencies")).status_code, 403)
         self.assertEqual(self.client.get(reverse("contact")).status_code, 200)
+
+
+class PortfolioSkillsPageTests(TestCase):
+    """Verify the public Skills page and its administrator-only tools."""
+
+    def setUp(self) -> None:
+        """Create users used to exercise public and owner-only modes."""
+        user_model = get_user_model()
+        self.administrator = user_model.objects.create_user(
+            username=settings.CAREER_ADMIN_USERNAME,
+            password="test-password",
+        )
+        self.other_user = user_model.objects.create_user(
+            username="other-user",
+            password="test-password",
+        )
+
+    def test_presentation_mode_is_a_rating_weighted_word_cloud(self) -> None:
+        """Displays only rated skills and scales words by their ratings."""
+        Skill.objects.create(name="Python", rating=5)
+        Skill.objects.create(name="SQL", rating=2)
+        Skill.objects.create(name="Hidden Zero", rating=0)
+
+        response = self.client.get(reverse("portfolio_skills"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["skills_mode"], "presentation")
+        self.assertContains(response, "Python")
+        self.assertContains(response, "SQL")
+        self.assertNotContains(response, "Hidden Zero")
+        self.assertContains(response, "--skill-size: 2.8", html=False)
+        self.assertContains(response, "--skill-size: 1.45", html=False)
+        self.assertNotContains(response, "Application Tools")
+        self.assertNotContains(response, "Editing")
+
+    def test_presentation_word_opens_usage_modal_with_public_related_records(self) -> None:
+        """Includes the selected skill's public roles, projects, and courses."""
+        skill = Skill.objects.create(name="Python", rating=5)
+        company = Company.objects.create(name="Example Company")
+        public_role = Role.objects.create(
+            company=company,
+            title="Public Developer",
+            start_date=date(2025, 1, 1),
+            is_public=True,
+        )
+        private_role = Role.objects.create(
+            company=company,
+            title="Private Developer",
+            start_date=date(2024, 1, 1),
+            is_public=False,
+        )
+        public_project = Project.objects.create(title="Public Project", is_public=True)
+        private_project = Project.objects.create(title="Private Project", is_public=False)
+        education = Education.objects.create(
+            school=School.objects.create(name="Example University"),
+            degree="Master of Science",
+        )
+        course = Course.objects.create(
+            education=education,
+            title="Advanced Python",
+            code="CS 500",
+        )
+        public_role.skills.add(skill)
+        private_role.skills.add(skill)
+        public_project.skills.add(skill)
+        private_project.skills.add(skill)
+        course.skills.add(skill)
+
+        response = self.client.get(reverse("portfolio_skills"))
+
+        self.assertContains(response, 'data-skill-usage-target="skill-usage-data-', html=False)
+        self.assertContains(response, 'id="skill-usage-modal"', html=False)
+        self.assertContains(response, "Public Developer")
+        self.assertNotContains(response, "Private Developer")
+        self.assertContains(response, "Public Project")
+        self.assertNotContains(response, "Private Project")
+        self.assertContains(response, "CS 500")
+        self.assertContains(response, "Advanced Python")
+
+    def test_non_administrator_cannot_enable_application_tools_or_editing(self) -> None:
+        """Forces visitors to Presentation mode despite requested mode parameters."""
+        Skill.objects.create(name="Python", rating=4)
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(reverse("portfolio_skills"), {"mode": "editing"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["skills_mode"], "presentation")
+        self.assertNotContains(response, '<form class="portfolio-skill-edit-form"', html=False)
+
+    def test_administrator_editing_mode_uses_the_skills_management_formset(self) -> None:
+        """Uses the existing complete Skills management workflow in the tab."""
+        skill = Skill.objects.create(name="Python", rating=3)
+        self.client.force_login(self.administrator)
+
+        response = self.client.get(reverse("portfolio_skills"), {"mode": "editing"})
+
+        self.assertEqual(response.context["skills_mode"], "editing")
+        self.assertContains(response, "Application Tools")
+        self.assertContains(response, "Editing")
+        self.assertContains(response, "Roles")
+        self.assertContains(response, "Projects")
+        self.assertContains(response, "Courses")
+        self.assertContains(response, "Platforms")
+        save_response = self.client.post(
+            f"{reverse('portfolio_skills')}?mode=editing",
+            {
+                "form-TOTAL_FORMS": "1",
+                "form-INITIAL_FORMS": "1",
+                "form-MIN_NUM_FORMS": "0",
+                "form-MAX_NUM_FORMS": "1000",
+                "form-0-id": skill.pk,
+                "form-0-name": "Python",
+                "form-0-type": "Language",
+                "form-0-rating": "5",
+                "form-0-resume_ready": "on",
+                "form-0-updated": "2026-12-13",
+            },
+        )
+
+        self.assertEqual(save_response.status_code, 302)
+        skill.refresh_from_db()
+        self.assertEqual(skill.rating, 5)
+        self.assertEqual(skill.type, "Language")
+        self.assertTrue(skill.resume_ready)
+
+    def test_application_tools_groups_skills_by_type_hidden_by_default(self) -> None:
+        """Groups application skills by type with collapsed contents initially."""
+        Skill.objects.create(name="Python", type="Language", rating=5)
+        Skill.objects.create(name="Django", type="Framework", rating=4)
+        self.client.force_login(self.administrator)
+
+        response = self.client.get(
+            reverse("portfolio_skills"),
+            {"mode": "application_tools"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["skills_mode"], "application_tools")
+        self.assertContains(response, "Language")
+        self.assertContains(response, "Framework")
+        self.assertContains(
+            response,
+            'class="copy-button skill-type-toggle"',
+            html=False,
+        )
+        self.assertContains(
+            response,
+            'class="portfolio-skill-type-content hidden"',
+            html=False,
+        )
+
+    def test_grid_editing_renders_each_skill_once_and_updates_dimensions(self) -> None:
+        """Renders every skill in one grid cell and persists a dropped position."""
+        skill = Skill.objects.create(
+            name="Python",
+            type="Language",
+            rating=3,
+            resume_ready=False,
+        )
+        self.client.force_login(self.administrator)
+
+        response = self.client.get(
+            reverse("portfolio_skills"),
+            {"mode": "editing_grid"},
+        )
+
+        self.assertEqual(response.context["skills_mode"], "editing_grid")
+        self.assertEqual(response.content.decode().count("Python"), 1)
+        self.assertContains(response, 'data-skill-grid-cell', html=False)
+        self.assertContains(response, 'data-resume-ready="true"', html=False)
+
+        update_response = self.client.post(
+            reverse("update_portfolio_skill_grid"),
+            data=json.dumps(
+                {
+                    "skill_id": skill.pk,
+                    "rating": 5,
+                    "type": "Technology",
+                    "resume_ready": True,
+                }
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(update_response.status_code, 200)
+        skill.refresh_from_db()
+        self.assertEqual(skill.rating, 5)
+        self.assertEqual(skill.type, "Technology")
+        self.assertTrue(skill.resume_ready)
+
+    def test_non_administrator_cannot_update_grid_skills(self) -> None:
+        """Rejects direct grid-update requests from a non-administrator."""
+        skill = Skill.objects.create(name="Python", rating=3)
+        self.client.force_login(self.other_user)
+
+        response = self.client.post(
+            reverse("update_portfolio_skill_grid"),
+            data=json.dumps(
+                {
+                    "skill_id": skill.pk,
+                    "rating": 5,
+                    "type": "Language",
+                    "resume_ready": True,
+                }
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        skill.refresh_from_db()
+        self.assertEqual(skill.rating, 3)
 
 
 class DjangoAdminAccessTests(TestCase):
@@ -423,8 +648,13 @@ class ResumeContactAccessTests(TestCase):
         self.assertNotIn("phone", response.context["profile"])
         for destination in ("experience", "projects", "courses"):
             self.assertEqual(response.content.decode().count(f'href="{reverse(destination)}"'), 2)
-        self.assertEqual(response.content.decode().count("More Details"), 3)
+        self.assertEqual(response.content.decode().count("More Details"), 4)
         self.assertContains(response, ".resume-more-details-button", html=False)
+        self.assertContains(
+            response,
+            f'href="{reverse("portfolio_skills")}"',
+            html=False,
+        )
 
     def test_other_signed_in_user_cannot_receive_contact_information(self) -> None:
         """Verifies the expected behavior."""

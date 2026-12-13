@@ -15,6 +15,7 @@ PUBLIC_PORTFOLIO_VIEW_NAMES = frozenset(
         "projects",
         "project_er_diagram",
         "project_site_map",
+        "portfolio_skills",
         "courses",
         "contact",
         "site_flowchart",

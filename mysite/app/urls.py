@@ -106,6 +106,12 @@ urlpatterns = [
     path("resume/", views.resume_view, name="resume"),
     path("references/", views.references_view, name="references"),
     path("experience/", views.experience_view, name="experience"),
+    path("portfolio-skills/", views.portfolio_skills_view, name="portfolio_skills"),
+    path(
+        "portfolio-skills/grid/update/",
+        views.update_portfolio_skill_grid_view,
+        name="update_portfolio_skill_grid",
+    ),
     path(
         "experience/roles/<int:role_id>/tasks/save/",
         views.save_experience_role_tasks_view,

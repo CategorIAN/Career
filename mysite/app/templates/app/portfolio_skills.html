@@ -1,0 +1,460 @@
+{% extends "app/base.html" %}
+
+{% block title %}Skills{% endblock %}
+
+{% block content %}
+<style>
+    .portfolio-skills-mode-switch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0 0 1.5rem;
+    }
+
+    .portfolio-skills-mode-switch a {
+        padding: 0.35rem 0.75rem;
+        border: 1px solid #7d7d7d;
+        background: #f2f2f2;
+        color: #222;
+        text-decoration: none;
+    }
+
+    .portfolio-skills-mode-switch a.is-active {
+        background: #4b5563;
+        color: #fff;
+    }
+
+    .skills-word-cloud {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem 0.8rem;
+        min-height: 16rem;
+        padding: 1.5rem;
+        border: 1px solid #c7c7c7;
+        background: #fafafa;
+        line-height: 1.15;
+    }
+
+    .skills-word-cloud .skills-word {
+        font-size: calc(var(--skill-size) * 1rem);
+        font-weight: 600;
+        color: #1f2937;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    .skills-word-cloud .skills-word:hover,
+    .skills-word-cloud .skills-word:focus-visible {
+        color: #1d4ed8;
+        text-decoration: underline;
+        outline-offset: 0.2rem;
+    }
+
+    .skills-word-cloud-separator {
+        color: #6b7280;
+        font-size: 1.1rem;
+    }
+
+    .portfolio-skills-list {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .portfolio-skill-type-group {
+        margin-bottom: 1rem;
+        padding: 1rem;
+        border: 1px solid #b9b9b9;
+        background: #f7f7f7;
+    }
+
+    .portfolio-skill-type-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .portfolio-skill-type-header h2 {
+        margin: 0;
+    }
+
+    .portfolio-skill-type-content {
+        margin-top: 1rem;
+    }
+
+    .portfolio-skill-card {
+        padding: 1rem;
+        border: 1px solid #d2d2d2;
+        background: #fff;
+    }
+
+    .portfolio-skill-card h2,
+    .portfolio-skill-card p {
+        margin: 0;
+    }
+
+    .portfolio-skill-card p + p {
+        margin-top: 0.4rem;
+    }
+
+    .portfolio-skill-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    .portfolio-skill-edit-form p {
+        display: grid;
+        gap: 0.35rem;
+    }
+
+    .portfolio-skill-edit-form input,
+    .portfolio-skill-edit-form select {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
+    .portfolio-skill-edit-status {
+        min-height: 1.25rem;
+        margin: 0.5rem 0 0;
+    }
+
+    .portfolio-skill-edit-status.is-success {
+        color: #1f6b35;
+    }
+
+    .portfolio-skill-edit-status.is-error {
+        color: #b42318;
+    }
+
+    .portfolio-skill-grid-section {
+        margin-bottom: 1.5rem;
+        padding: 1rem;
+        border: 1px solid #b9b9b9;
+        background: #f7f7f7;
+    }
+
+    .portfolio-skill-grid-section > h2 {
+        margin-top: 0;
+    }
+
+    .portfolio-skill-grid-scroll {
+        overflow-x: auto;
+    }
+
+    .portfolio-skill-grid {
+        display: grid;
+        grid-template-columns: minmax(9rem, auto) repeat(var(--rating-count), minmax(10rem, 1fr));
+        min-width: 52rem;
+        border-top: 1px solid #c7c7c7;
+        border-left: 1px solid #c7c7c7;
+    }
+
+    .portfolio-skill-grid-heading,
+    .portfolio-skill-grid-rating,
+    .portfolio-skill-grid-cell {
+        padding: 0.65rem;
+        border-right: 1px solid #c7c7c7;
+        border-bottom: 1px solid #c7c7c7;
+    }
+
+    .portfolio-skill-grid-heading,
+    .portfolio-skill-grid-rating {
+        font-weight: 700;
+        background: #e5e7eb;
+    }
+
+    .portfolio-skill-grid-cell {
+        min-height: 4.5rem;
+        background: #fff;
+    }
+
+    .portfolio-skill-grid-cell.drag-over {
+        outline: 3px solid #2563eb;
+        outline-offset: -3px;
+        background: #eff6ff;
+    }
+
+    .portfolio-skill-grid-card {
+        display: block;
+        width: 100%;
+        margin: 0 0 0.4rem;
+        padding: 0.4rem 0.55rem;
+        border: 1px solid #9ca3af;
+        border-radius: 0.2rem;
+        background: #f9fafb;
+        color: #111827;
+        cursor: grab;
+        text-align: left;
+    }
+
+    .portfolio-skill-grid-card:active {
+        cursor: grabbing;
+    }
+
+    .portfolio-skill-grid-card:last-child {
+        margin-bottom: 0;
+    }
+
+    .portfolio-skill-grid-status {
+        min-height: 1.25rem;
+        margin: 0.75rem 0 0;
+    }
+
+    .portfolio-skill-grid-status.is-error {
+        color: #b42318;
+    }
+</style>
+
+<section class="utility-page">
+    <h1>Skills</h1>
+    {% if show_skills_mode_switch %}
+        <nav class="portfolio-skills-mode-switch" aria-label="Skills display mode">
+            <a href="?mode=presentation"{% if skills_mode == "presentation" %} class="is-active" aria-current="page"{% endif %}>Presentation</a>
+            <a href="?mode=application_tools"{% if skills_mode == "application_tools" %} class="is-active" aria-current="page"{% endif %}>Application Tools</a>
+            <a href="?mode=editing"{% if skills_mode == "editing" %} class="is-active" aria-current="page"{% endif %}>Editing</a>
+            <a href="?mode=editing_grid"{% if skills_mode == "editing_grid" %} class="is-active" aria-current="page"{% endif %}>Editing (Grid)</a>
+        </nav>
+    {% endif %}
+
+    {% if skills_mode == "presentation" %}
+        <div class="skills-word-cloud" aria-label="Technical skills word cloud">
+            {% for skill in skills %}
+                {% if not forloop.first %}<span class="skills-word-cloud-separator" aria-hidden="true">|</span>{% endif %}
+                <button
+                    type="button"
+                    class="skills-word"
+                    style="--skill-size: {{ skill.word_cloud_size }};"
+                    data-skill-usage-target="skill-usage-data-{{ skill.pk }}"
+                >{{ skill.name }}</button>
+                <div id="skill-usage-data-{{ skill.pk }}" class="hidden">
+                    <h3>Roles</h3>
+                    <ul>
+                        {% for role in skill.used_roles %}
+                            <li>{{ role.title }}{% if role.company %} — {{ role.company.name }}{% endif %}</li>
+                        {% empty %}
+                            <li>No roles recorded.</li>
+                        {% endfor %}
+                    </ul>
+                    <h3>Projects</h3>
+                    <ul>
+                        {% for project in skill.used_projects %}
+                            <li>{{ project.title }}</li>
+                        {% empty %}
+                            <li>No projects recorded.</li>
+                        {% endfor %}
+                    </ul>
+                    <h3>Courses</h3>
+                    <ul>
+                        {% for course in skill.used_courses %}
+                            <li>{% if course.code %}{{ course.code }} — {% endif %}{{ course.title }}{% if course.education.school %} — {{ course.education.school.name }}{% endif %}</li>
+                        {% empty %}
+                            <li>No courses recorded.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% empty %}
+                <p>No skills with a rating above zero are available.</p>
+            {% endfor %}
+        </div>
+    {% elif skills_mode == "application_tools" %}
+        <p class="utility-page-intro">Complete stored skills for copying into applications.</p>
+        {% regroup skills by type as skill_type_groups %}
+        {% for skill_type_group in skill_type_groups %}
+            <section class="portfolio-skill-type-group">
+                <div class="portfolio-skill-type-header">
+                    <h2>{{ skill_type_group.grouper|default:"Other" }}</h2>
+                    <button
+                        type="button"
+                        class="copy-button skill-type-toggle"
+                        data-target="skill-type-{{ forloop.counter }}"
+                    >Show</button>
+                </div>
+                <div id="skill-type-{{ forloop.counter }}" class="portfolio-skill-type-content hidden">
+                    <div class="portfolio-skills-list">
+                        {% for skill in skill_type_group.list %}
+                            <article class="portfolio-skill-card">
+                                <div class="portfolio-skill-header">
+                                    <h3>{{ skill.name }}</h3>
+                                    <button type="button" class="copy-button" data-copy-source="portfolio-skill-copy-{{ skill.pk }}">Copy</button>
+                                </div>
+                                <p>Rating: {{ skill.rating }}</p>
+                                <textarea id="portfolio-skill-copy-{{ skill.pk }}" class="copy-source">{{ skill.copy_payload }}</textarea>
+                            </article>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+        {% empty %}
+            <p>No skills found.</p>
+        {% endfor %}
+    {% elif skills_mode == "editing_grid" %}
+        <p class="utility-page-intro">Drag each skill to set its rating, type, and resume-ready status.</p>
+        {% for resume_group in skill_grid %}
+            <section class="portfolio-skill-grid-section">
+                <h2>{{ resume_group.label }}</h2>
+                <div class="portfolio-skill-grid-scroll">
+                    <div
+                        class="portfolio-skill-grid"
+                        style="--rating-count: {{ resume_group.type_rows.0.cells|length }};"
+                    >
+                        <div class="portfolio-skill-grid-heading">Type</div>
+                        {% for cell in resume_group.type_rows.0.cells %}
+                            <div class="portfolio-skill-grid-heading">Rating {{ cell.rating }}</div>
+                        {% endfor %}
+                        {% for type_row in resume_group.type_rows %}
+                            <div class="portfolio-skill-grid-rating">{{ type_row.type_label }}</div>
+                            {% for cell in type_row.cells %}
+                                <div
+                                    class="portfolio-skill-grid-cell"
+                                    data-skill-grid-cell
+                                    data-rating="{{ cell.rating }}"
+                                    data-type="{{ type_row.type }}"
+                                    data-resume-ready="{{ resume_group.resume_ready|yesno:'true,false' }}"
+                                >
+                                    {% for skill in cell.skills %}
+                                        <button
+                                            type="button"
+                                            class="portfolio-skill-grid-card"
+                                            draggable="true"
+                                            data-skill-grid-card
+                                            data-skill-id="{{ skill.pk }}"
+                                        >{{ skill.name }}</button>
+                                    {% endfor %}
+                                </div>
+                            {% endfor %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+        {% endfor %}
+        <p id="portfolio-skill-grid-status" class="portfolio-skill-grid-status" aria-live="polite"></p>
+    {% endif %}
+</section>
+
+{% if skills_mode == "presentation" %}
+<div id="skill-usage-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="skill-usage-modal-title">
+    <div class="modal-content">
+        <button id="skill-usage-modal-close" class="modal-close" type="button" aria-label="Close">&times;</button>
+        <h2 id="skill-usage-modal-title"></h2>
+        <div id="skill-usage-modal-content"></div>
+    </div>
+</div>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const modal = document.getElementById("skill-usage-modal");
+        const modalTitle = document.getElementById("skill-usage-modal-title");
+        const modalContent = document.getElementById("skill-usage-modal-content");
+        const closeButton = document.getElementById("skill-usage-modal-close");
+
+        const closeModal = () => {
+            modal.classList.add("hidden");
+            document.body.classList.remove("modal-open");
+        };
+
+        document.querySelectorAll(".skills-word[data-skill-usage-target]").forEach(button => {
+            button.addEventListener("click", () => {
+                const source = document.getElementById(button.dataset.skillUsageTarget);
+                modalTitle.textContent = `Uses of ${button.textContent.trim()}`;
+                modalContent.replaceChildren(
+                    ...Array.from(source.childNodes).map(node => node.cloneNode(true))
+                );
+                modal.classList.remove("hidden");
+                document.body.classList.add("modal-open");
+            });
+        });
+        closeButton.addEventListener("click", closeModal);
+        modal.addEventListener("click", event => {
+            if (event.target === modal) closeModal();
+        });
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && !modal.classList.contains("hidden")) closeModal();
+        });
+    });
+</script>
+{% endif %}
+{% if skills_mode == "application_tools" %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll(".skill-type-toggle").forEach(button => {
+            button.addEventListener("click", () => {
+                const content = document.getElementById(button.dataset.target);
+                const isHidden = content.classList.contains("hidden");
+                content.classList.toggle("hidden");
+                button.textContent = isHidden ? "Hide" : "Show";
+            });
+        });
+    });
+</script>
+{% endif %}
+{% if skills_mode == "editing_grid" %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const updateUrl = "{% url 'update_portfolio_skill_grid' %}";
+        const status = document.getElementById("portfolio-skill-grid-status");
+        let draggedCard = null;
+
+        const csrfToken = () => document.cookie.split("; ").find(row => row.startsWith("csrftoken="))?.split("=")[1] || "";
+        const setStatus = (message, isError = false) => {
+            status.textContent = message;
+            status.classList.toggle("is-error", isError);
+        };
+
+        document.querySelectorAll("[data-skill-grid-card]").forEach(card => {
+            card.addEventListener("dragstart", event => {
+                draggedCard = card;
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", card.dataset.skillId);
+            });
+            card.addEventListener("dragend", () => {
+                document.querySelectorAll("[data-skill-grid-cell]").forEach(cell => cell.classList.remove("drag-over"));
+                draggedCard = null;
+            });
+        });
+
+        document.querySelectorAll("[data-skill-grid-cell]").forEach(cell => {
+            cell.addEventListener("dragover", event => {
+                event.preventDefault();
+                if (draggedCard) cell.classList.add("drag-over");
+            });
+            cell.addEventListener("dragleave", () => cell.classList.remove("drag-over"));
+            cell.addEventListener("drop", async event => {
+                event.preventDefault();
+                cell.classList.remove("drag-over");
+                if (!draggedCard) return;
+
+                const originalCell = draggedCard.parentElement;
+                const card = draggedCard;
+                setStatus("Saving…");
+                try {
+                    const response = await fetch(updateUrl, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": csrfToken(),
+                        },
+                        body: JSON.stringify({
+                            skill_id: card.dataset.skillId,
+                            rating: Number(cell.dataset.rating),
+                            type: cell.dataset.type,
+                            resume_ready: cell.dataset.resumeReady === "true",
+                        }),
+                    });
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.error || "Could not save the skill.");
+                    cell.append(card);
+                    setStatus("Skill updated.");
+                } catch (error) {
+                    originalCell.append(card);
+                    setStatus(error.message || "Could not save the skill.", true);
+                }
+            });
+        });
+    });
+</script>
+{% endif %}
+{% endblock %}

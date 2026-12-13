@@ -329,7 +329,10 @@
     <hr>
 
     <section>
-        <h2>Skills</h2>
+        <div class="resume-section-heading">
+            <h2>Skills</h2>
+            <a class="resume-more-details-button" href="{% url 'portfolio_skills' %}">More Details</a>
+        </div>
 
         {% regroup skills by type as skill_groups %}
 

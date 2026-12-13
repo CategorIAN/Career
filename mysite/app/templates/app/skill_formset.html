@@ -1,10 +1,30 @@
 {% extends "app/base.html" %}
 
-{% block title %}Skills{% endblock %}
+{% block title %}{% if portfolio_editing %}Skills{% else %}Skills Management{% endif %}{% endblock %}
 
 {% block content %}
 <section class="utility-page">
     <style>
+        .skills-mode-switch {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin: 0 0 1.5rem;
+        }
+
+        .skills-mode-switch a {
+            padding: 0.35rem 0.75rem;
+            border: 1px solid #7d7d7d;
+            background: #f2f2f2;
+            color: #222;
+            text-decoration: none;
+        }
+
+        .skills-mode-switch a.is-active {
+            background: #4b5563;
+            color: #fff;
+        }
+
         .skill-page-header {
             display: flex;
             justify-content: space-between;
@@ -100,9 +120,16 @@
         }
     </style>
     <div class="skill-page-header">
-        <h1>Skills</h1>
+        <h1>{% if portfolio_editing %}Skills{% else %}Skills Management{% endif %}</h1>
         <button type="button" id="open-add-skill-modal">Add Skill</button>
     </div>
+    {% if show_skills_mode_switch %}
+        <nav class="skills-mode-switch" aria-label="Skills display mode">
+            <a href="?mode=presentation">Presentation</a>
+            <a href="?mode=application_tools">Application Tools</a>
+            <a href="?mode=editing" class="is-active" aria-current="page">Editing</a>
+        </nav>
+    {% endif %}
 <form method="post">
     {% csrf_token %}
     {{ formset.management_form }}
@@ -213,7 +240,7 @@
     <input id="skill-id-input" type="hidden" name="skill_id" value="{{ selected_skill_id }}">
     <input type="hidden" name="platform_id" value="{{ selected_platform_id }}">
     <button type="submit">Search</button>
-    <button type="button" onclick="window.location.href='{% url 'skills' %}'">Clear</button>
+    <button type="button" onclick="window.location.href='{{ skills_page_url }}'">Clear</button>
 </form>
 <form method="post" style="margin-top: 1.5rem;">
     {% csrf_token %}
@@ -481,7 +508,7 @@
                             <tbody class="skill-assignment-dropzone" data-assignment-list data-assignment-group="platform-skills-{{ group.platform.pk }}">
                                 {% for platform_skill in group.skills_not_listed %}
                                     <tr draggable="true" data-assignment-item data-item-id="{{ platform_skill.pk }}"{% if displayed_skill and platform_skill.skill.pk == displayed_skill.pk %} style="background: #d9ead3;"{% endif %}>
-                                        <td><a href="{% url 'skills' %}?skill_id={{ platform_skill.skill.pk }}&platform_id={{ group.platform.pk }}" target="_blank" rel="noopener noreferrer">{{ platform_skill.skill.name }} ({{ platform_skill.skill.rating }})</a></td>
+                                        <td><a href="{{ skills_page_url }}{{ skills_query_separator }}skill_id={{ platform_skill.skill.pk }}&platform_id={{ group.platform.pk }}" target="_blank" rel="noopener noreferrer">{{ platform_skill.skill.name }} ({{ platform_skill.skill.rating }})</a></td>
                                         <td><select name="platform_skill_available_{{ platform_skill.pk }}"><option value="" {% if platform_skill.available == None %}selected{% endif %}>Unknown</option><option value="true" {% if platform_skill.available == True %}selected{% endif %}>Yes</option><option value="false" {% if platform_skill.available == False %}selected{% endif %}>No</option></select></td>
                                     </tr>
                                 {% empty %}
@@ -497,7 +524,7 @@
                             <tbody class="skill-assignment-dropzone" data-assignment-list data-assignment-group="platform-skills-{{ group.platform.pk }}" data-input-name="listed_platform_skill_ids">
                                 {% for platform_skill in group.skills_listed %}
                                     <tr draggable="true" data-assignment-item data-item-id="{{ platform_skill.pk }}"{% if displayed_skill and platform_skill.skill.pk == displayed_skill.pk %} style="background: #d9ead3;"{% endif %}>
-                                        <td><a href="{% url 'skills' %}?skill_id={{ platform_skill.skill.pk }}&platform_id={{ group.platform.pk }}" target="_blank" rel="noopener noreferrer">{{ platform_skill.skill.name }} ({{ platform_skill.skill.rating }})</a><input type="hidden" name="listed_platform_skill_ids" value="{{ platform_skill.pk }}" data-assignment-input></td>
+                                        <td><a href="{{ skills_page_url }}{{ skills_query_separator }}skill_id={{ platform_skill.skill.pk }}&platform_id={{ group.platform.pk }}" target="_blank" rel="noopener noreferrer">{{ platform_skill.skill.name }} ({{ platform_skill.skill.rating }})</a><input type="hidden" name="listed_platform_skill_ids" value="{{ platform_skill.pk }}" data-assignment-input></td>
                                         <td><select name="platform_skill_available_{{ platform_skill.pk }}"><option value="" {% if platform_skill.available == None %}selected{% endif %}>Unknown</option><option value="true" {% if platform_skill.available == True %}selected{% endif %}>Yes</option><option value="false" {% if platform_skill.available == False %}selected{% endif %}>No</option></select></td>
                                     </tr>
                                 {% empty %}
