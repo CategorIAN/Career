@@ -9,6 +9,7 @@ from datetime import timedelta
 from zoneinfo import ZoneInfo
 from django.db.models import Max, Q, Sum
 
+
 MOUNTAIN_TIME_ZONE = ZoneInfo("America/Denver")
 
 
@@ -39,7 +40,9 @@ class SearchObservationStatisticsMixin:
 
     def _observation_queryset(self) -> Any:
         """Return observations associated with this object's SearchPaths."""
-        return SearchObservation.objects.filter(search_path__in=self.search_paths.all())
+        return SearchObservation.objects.filter(
+            search_path__in=self.search_paths.all()
+        )
 
     @property
     def completed_observations(self) -> Any:
@@ -50,22 +53,33 @@ class SearchObservationStatisticsMixin:
             job_posting__expired=True,
         )
 
-    @property
-    def observation_count(self) -> Any:
-        """Return the number of completed, non-expired observations."""
-        return self.completed_observations.count()
-
-    @property
-    def success_count(self) -> Any:
-        """Return completed observations whose calculated success is true."""
-        return sum(
-            observation.success is True
+    @cached_property
+    def evaluated_observations(self) -> list:
+        """Return success values for observations with determinate results."""
+        return [
+            success
             for observation in self.completed_observations
-        )
+            if (success := observation.success) is not None
+        ]
 
     @property
-    def success_probability(self) -> Any:
-        """Return the Laplace-smoothed probability of a successful observation."""
+    def observation_count(self) -> int:
+        """Return the number of evaluated observations."""
+        return len(self.evaluated_observations)
+
+    @property
+    def success_count(self) -> int:
+        """Return the number of successful observations."""
+        return sum(self.evaluated_observations)
+
+    @property
+    def failure_count(self) -> int:
+        """Return the number of unsuccessful observations."""
+        return self.observation_count - self.success_count
+
+    @property
+    def success_probability(self) -> float:
+        """Return the Laplace-smoothed probability of success."""
         return (self.success_count + 1) / (self.observation_count + 2)
 
 
@@ -1622,8 +1636,8 @@ class SearchObservation(models.Model):
     created = models.DateTimeField(auto_now_add=True)
 
     @property
-    def success(self) -> Any:
-        """Executes this callable."""
+    def success(self) -> bool | None:
+        """Return whether the search observation was successful."""
         if not self.complete:
             return None
 
@@ -1642,6 +1656,12 @@ class SearchObservation(models.Model):
             return True
 
         if application.stopped:
+            if application.stop_reason in {
+                Application.StopReason.RECENT_APPLICATION,
+                Application.StopReason.ACCEPTED_OTHER_POSITION,
+            }:
+                return None
+
             return False
 
         if application.outcome == Application.Outcome.ACCEPTED:
@@ -1709,6 +1729,9 @@ class Application(models.Model):
     class StopReason(models.TextChoices):
         APPLICATION_ISSUE = "application_issue", "Application Issue"
         RECENT_APPLICATION = "recent_application", "Recently Applied to Company"
+        SCAM_ALERT = "scam_alert", "Scam Alert"
+        ACCEPTED_OTHER_POSITION = "accepted_other_position", "Accepted Other Position"
+        NO_LONGER_INTERESTED = "no_longer_interested", "No Longer Interested"
         OTHER = "other", "Other"
 
     stop_reason = models.CharField(
@@ -1721,6 +1744,11 @@ class Application(models.Model):
     def stopped(self) -> Any:
         """Executes this callable."""
         return bool(self.stop_reason)
+
+    @property
+    def withdrawn(self) -> bool:
+        """Return whether the application was stopped after submission."""
+        return self.stopped and self.submitted is not None
 
     @property
     def latest_email(self) -> Any:
