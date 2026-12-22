@@ -35,11 +35,38 @@
         border-color: #6aa84f;
     }
 
+    .application-header-actions {
+        display: grid;
+        justify-items: end;
+        gap: 0.5rem;
+    }
+
+    .application-outcome-modal-form {
+        display: grid;
+        gap: 0.35rem;
+    }
+
+    .application-outcome-modal-form button {
+        justify-self: start;
+    }
+
+    .application-stop-reason-form {
+        display: grid;
+        gap: 0.75rem;
+    }
+
+    .application-stop-reason-form button {
+        justify-self: start;
+    }
+
     .application-submit-modal-content {
         width: min(420px, 100%);
     }
 
-    #application-submit-modal-close {
+    #application-submit-modal-close,
+    #application-new-company-modal-close,
+    #application-outcome-modal-close,
+    #application-stop-reason-modal-close {
         position: absolute;
         top: 0.75rem;
         right: 0.75rem;
@@ -55,12 +82,107 @@
         gap: 0.75rem;
     }
 
-    .application-progress-form {
+    .application-title-area {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .application-stage-form {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: minmax(14rem, 32rem) max-content;
+        align-items: end;
+        gap: 0.5rem 0.75rem;
+        margin-top: 1rem;
+    }
+
+    .application-stage-slider {
+        display: grid;
+        gap: 0.35rem;
+    }
+
+    .application-stage-slider input[type="range"] {
+        width: 100%;
+        margin: 0;
+    }
+
+    .application-stage-labels {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.25rem;
+        font-size: 0.8rem;
+    }
+
+    .application-stage-labels span {
+        text-align: center;
+    }
+
+    .application-company-menu-wrapper {
+        position: relative;
+    }
+
+    .application-company-status-button {
+        color: #111;
+    }
+
+    .application-company-status-button.has-company {
+        background: #d9ead3;
+        border-color: #6aa84f;
+    }
+
+    .application-company-status-button.missing-company {
+        background: #f4cccc;
+        border-color: #cc0000;
+    }
+
+    .application-company-menu {
+        position: absolute;
+        right: 0;
+        z-index: 2;
+        min-width: 20rem;
+        margin-top: 0.5rem;
+        padding: 0.75rem;
+        border: 1px solid #8c8c8c;
+        background: #fff;
+    }
+
+    .application-company-menu form {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        white-space: nowrap;
+    }
+
+    .application-company-menu select {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .application-company-menu .errorlist {
+        margin: 0;
+    }
+
+    .application-linked-company-row {
         display: flex;
         flex-wrap: wrap;
-        align-items: end;
+        gap: 1rem;
+        margin: 1rem 0 0;
+    }
+
+    .application-last-applied-recent {
+        color: #b00020;
+    }
+
+    .application-new-company-form-grid {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        align-items: start;
         gap: 0.75rem;
-        margin-top: 1rem;
+    }
+
+    .application-new-company-form-grid button {
+        grid-column: 2;
+        justify-self: start;
     }
 
     .application-progress-field {
@@ -285,53 +407,99 @@
         .application-details-header {
             flex-wrap: wrap;
         }
+
+        .application-stage-form {
+            grid-template-columns: 1fr;
+            width: 100%;
+        }
+
+        .application-company-menu-wrapper {
+            justify-self: start;
+        }
+
+        .application-company-menu {
+            left: 0;
+            right: auto;
+        }
     }
 </style>
 
 <section class="utility-page">
     <header class="application-details-header">
-        <h1>
-            {{ application.job_posting.title }} @ {{ application.company|default:"Unknown" }}
-            <small style="font-size: 0.45em; font-weight: normal;">({{ application.created|date:"M j, Y" }})</small>
-        </h1>
-        <button
-            id="application-submit-button"
-            class="{% if application.submitted %}application-submit-button-complete{% else %}application-submit-button-pending{% endif %}"
-            type="button"
-        >
-            {% if application.submitted %}Submitted{% else %}Submit{% endif %}
-        </button>
-    </header>
-
-    <section class="application-review-section" aria-labelledby="application-progress-title">
-        <div class="application-review-heading">
-            <h2 id="application-progress-title">Application Progress</h2>
-            <button
-                id="application-progress-toggle"
-                type="button"
-                aria-expanded="false"
-                aria-controls="application-progress-content"
-            >Show</button>
-        </div>
-        <div id="application-progress-content" class="hidden">
-            <form class="application-progress-form" method="post">
+        <div class="application-title-area">
+            <h1>
+                {{ application.job_posting.title }} @ {{ application.company|default:"Unknown" }}
+                <small style="font-size: 0.45em; font-weight: normal;">({{ application.created|date:"M j, Y" }})</small>
+            </h1>
+            <form class="application-stage-form" method="post">
                 {% csrf_token %}
-                <div class="application-progress-field">
-                    <label for="{{ application_progress_form.outcome.id_for_label }}">Outcome</label>
-                    {{ application_progress_form.outcome.errors }}
-                    {{ application_progress_form.outcome }}
-                    <small>Current: {{ application.get_outcome_display }}</small>
-                </div>
-                <div class="application-progress-field">
-                    <label for="{{ application_progress_form.stage.id_for_label }}">Stage</label>
+                <input type="hidden" name="outcome" value="{{ application.outcome }}">
+                <div class="application-stage-slider">
+                    <label for="{{ application_progress_form.stage.id_for_label }}">Stage: <span id="application-stage-current">{{ application.get_stage_display }}</span></label>
                     {{ application_progress_form.stage.errors }}
-                    {{ application_progress_form.stage }}
-                    <small>Highest stage reached: {{ application.get_stage_display }}</small>
+                    <input
+                        id="{{ application_progress_form.stage.id_for_label }}"
+                        type="range"
+                        name="stage"
+                        min="{{ application_stage_min }}"
+                        max="{{ application_stage_max }}"
+                        step="1"
+                        value="{{ application.stage }}"
+                        aria-describedby="application-stage-labels"
+                    >
+                    <div id="application-stage-labels" class="application-stage-labels">
+                        {% for value, label in application_stage_choices %}
+                            <span data-stage-value="{{ value }}">{{ label }}</span>
+                        {% endfor %}
+                    </div>
                 </div>
-                <button type="submit" name="save_application_progress" value="1">Save Progress</button>
+                <button type="submit" name="save_application_progress" value="1">Save Stage</button>
             </form>
         </div>
-    </section>
+        <div class="application-header-actions">
+            <button
+                id="application-submit-button"
+                class="{% if application.submitted %}application-submit-button-complete{% else %}application-submit-button-pending{% endif %}"
+                type="button"
+            >
+                {% if application.submitted %}Submitted{% else %}Submit{% endif %}
+            </button>
+            <button id="application-outcome-button" type="button">
+                {{ application.get_outcome_display }}
+            </button>
+            <div class="application-company-menu-wrapper">
+                    <button
+                        id="application-add-company-toggle"
+                        class="application-company-status-button {% if application.company_id %}has-company{% else %}missing-company{% endif %}"
+                        type="button"
+                        aria-expanded="false"
+                        aria-controls="application-add-company-menu"
+                    >{% if application.company_id %}{{ application.company.name }}{% else %}Missing Company{% endif %}</button>
+                    <div id="application-add-company-menu" class="application-company-menu hidden">
+                        <form method="post">
+                            {% csrf_token %}
+                            <select id="application-company-id" name="company" aria-label="Company">
+                                {% for company in all_companies %}
+                                    <option value="{{ company.pk }}"{% if application.company_id == company.pk %} selected{% endif %}>{{ company.name }}</option>
+                                {% empty %}
+                                    <option value="" disabled selected>No companies available</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" name="add_existing_company" value="1"{% if not all_companies %} disabled{% endif %}>Add Existing</button>
+                        </form>
+                        {{ application_company_form.company.errors }}
+                        <button id="application-save-new-company" type="button" style="margin-top: 0.5rem; white-space: nowrap;">Add New</button>
+                        <p{% if company_last_applied_days is not None and company_last_applied_days <= 30 %} class="application-last-applied-recent"{% endif %} style="margin: 0.75rem 0 0;">
+                            <strong>Last Applied:</strong>
+                            {% if company_last_applied_days is not None %}{{ company_last_applied_days }} days{% else %}Never{% endif %}
+                        </p>
+                    </div>
+            </div>
+            <button id="application-stop-reason-button" type="button">
+                {% if application.stop_reason %}Stopped{% else %}Stop?{% endif %}
+            </button>
+        </div>
+    </header>
 
     {% if messages %}
         <div aria-live="polite" style="margin-top: 1rem;">
@@ -542,6 +710,53 @@
     </div>
 </div>
 
+<div id="application-new-company-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="application-new-company-title">
+    <div class="modal-content application-submit-modal-content">
+        <button id="application-new-company-modal-close" type="button" aria-label="Close Add New Company">&times;</button>
+        <h2 id="application-new-company-title">Add New Company</h2>
+        <form method="post" class="application-new-company-form-grid">
+            {% csrf_token %}
+            {% for field in new_company_form %}
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                <div>{{ field.errors }}{{ field }}</div>
+            {% endfor %}
+            <button type="submit" name="add_new_company" value="1">Save</button>
+        </form>
+    </div>
+</div>
+
+<div id="application-outcome-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="application-outcome-title">
+    <div class="modal-content application-submit-modal-content">
+        <button id="application-outcome-modal-close" type="button" aria-label="Close Outcome form">&times;</button>
+        <h2 id="application-outcome-title">Outcome</h2>
+        <form class="application-outcome-modal-form" method="post">
+            {% csrf_token %}
+            <label for="{{ application_progress_form.outcome.id_for_label }}">Outcome</label>
+            {{ application_progress_form.outcome.errors }}
+            {{ application_progress_form.outcome }}
+            <input type="hidden" name="stage" value="{{ application.stage }}">
+            <button type="submit" name="save_application_outcome" value="1">Save Outcome</button>
+        </form>
+    </div>
+</div>
+
+<div id="application-stop-reason-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="application-stop-reason-title">
+    <div class="modal-content application-submit-modal-content">
+        <button id="application-stop-reason-modal-close" type="button" aria-label="Close Stop Reason form">&times;</button>
+        <h2 id="application-stop-reason-title">Stop Reason</h2>
+        <form class="application-stop-reason-form" method="post">
+            {% csrf_token %}
+            <label for="application-stop-reason">Stop reason</label>
+            <select id="application-stop-reason" name="stop_reason">
+                {% for value, label in stop_reason_choices %}
+                    <option value="{{ value }}"{% if application.stop_reason == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" name="save_stop_reason" value="1">Save Stop Reason</button>
+        </form>
+    </div>
+</div>
+
 <div id="application-submit-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="application-submit-title">
     <div class="modal-content application-submit-modal-content">
         <button id="application-submit-modal-close" type="button" aria-label="Close">&times;</button>
@@ -613,8 +828,14 @@
         const submitButton = document.getElementById("application-submit-button");
         const reviewToggle = document.getElementById("application-review-toggle");
         const reviewContent = document.getElementById("application-review-content");
-        const progressToggle = document.getElementById("application-progress-toggle");
-        const progressContent = document.getElementById("application-progress-content");
+        const stageSlider = document.getElementById("{{ application_progress_form.stage.id_for_label }}");
+        const stageCurrent = document.getElementById("application-stage-current");
+        const stageLabels = new Map(
+            Array.from(document.querySelectorAll("[data-stage-value]")).map(label => [
+                label.dataset.stageValue,
+                label.textContent,
+            ])
+        );
         const portfolioToggle = document.getElementById("application-portfolio-toggle");
         const portfolioContent = document.getElementById("application-portfolio-content");
         const coverLetterToggle = document.getElementById("application-cover-letter-toggle");
@@ -623,6 +844,11 @@
         const interviewPracticeContent = document.getElementById("application-interview-practice-content");
         const newInterviewSessionButton = document.getElementById("application-new-interview-session");
         const interviewSessionModal = document.getElementById("application-interview-session-modal");
+        const newCompanyModal = document.getElementById("application-new-company-modal");
+        const outcomeButton = document.getElementById("application-outcome-button");
+        const outcomeModal = document.getElementById("application-outcome-modal");
+        const stopReasonButton = document.getElementById("application-stop-reason-button");
+        const stopReasonModal = document.getElementById("application-stop-reason-modal");
         const submitModal = document.getElementById("application-submit-modal");
         const descriptionModal = document.getElementById("application-description-modal");
         const explanationModal = document.getElementById("application-ai-explanation-modal");
@@ -639,6 +865,9 @@
         const postingDescription = JSON.parse(
             document.getElementById("application-posting-description").textContent
         );
+        const addCompanyToggle = document.getElementById("application-add-company-toggle");
+        const addCompanyMenu = document.getElementById("application-add-company-menu");
+        const saveNewCompanyButton = document.getElementById("application-save-new-company");
         const escapeHtml = value => value
             .replaceAll("&", "&amp;")
             .replaceAll("<", "&lt;")
@@ -682,20 +911,40 @@
         const openSubmitModal = () => {
             openModal(submitModal);
         };
+        const closeNewCompanyModal = () => closeModal(newCompanyModal);
+        const openNewCompanyModal = () => openModal(newCompanyModal);
+        const closeOutcomeModal = () => closeModal(outcomeModal);
+        const openOutcomeModal = () => openModal(outcomeModal);
+        const closeStopReasonModal = () => closeModal(stopReasonModal);
+        const openStopReasonModal = () => openModal(stopReasonModal);
         const closeInterviewSessionModal = () => closeModal(interviewSessionModal);
         const openInterviewSessionModal = () => openModal(interviewSessionModal);
 
         submitButton.addEventListener("click", openSubmitModal);
+        outcomeButton.addEventListener("click", openOutcomeModal);
+        stopReasonButton.addEventListener("click", openStopReasonModal);
+        saveNewCompanyButton.addEventListener("click", openNewCompanyModal);
+        addCompanyToggle.addEventListener("click", () => {
+            const isHidden = addCompanyMenu.classList.toggle("hidden");
+            addCompanyToggle.setAttribute("aria-expanded", String(!isHidden));
+        });
+        document.addEventListener("click", event => {
+            if (
+                !addCompanyMenu.contains(event.target)
+                && !addCompanyToggle.contains(event.target)
+            ) {
+                addCompanyMenu.classList.add("hidden");
+                addCompanyToggle.setAttribute("aria-expanded", "false");
+            }
+        });
         newInterviewSessionButton.addEventListener("click", openInterviewSessionModal);
         reviewToggle.addEventListener("click", () => {
             const isHidden = reviewContent.classList.toggle("hidden");
             reviewToggle.textContent = isHidden ? "Show" : "Hide";
             reviewToggle.setAttribute("aria-expanded", String(!isHidden));
         });
-        progressToggle.addEventListener("click", () => {
-            const isHidden = progressContent.classList.toggle("hidden");
-            progressToggle.textContent = isHidden ? "Show" : "Hide";
-            progressToggle.setAttribute("aria-expanded", String(!isHidden));
+        stageSlider.addEventListener("input", () => {
+            stageCurrent.textContent = stageLabels.get(stageSlider.value) || "";
         });
         portfolioToggle.addEventListener("click", () => {
             const isHidden = portfolioContent.classList.toggle("hidden");
@@ -723,12 +972,33 @@
             "click",
             closeSubmitModal
         );
+        document.getElementById("application-new-company-modal-close").addEventListener(
+            "click",
+            closeNewCompanyModal
+        );
+        document.getElementById("application-outcome-modal-close").addEventListener(
+            "click",
+            closeOutcomeModal
+        );
+        document.getElementById("application-stop-reason-modal-close").addEventListener(
+            "click",
+            closeStopReasonModal
+        );
         document.getElementById("application-interview-session-modal-close").addEventListener(
             "click",
             closeInterviewSessionModal
         );
         submitModal.addEventListener("click", event => {
             if (event.target === submitModal) closeSubmitModal();
+        });
+        newCompanyModal.addEventListener("click", event => {
+            if (event.target === newCompanyModal) closeNewCompanyModal();
+        });
+        outcomeModal.addEventListener("click", event => {
+            if (event.target === outcomeModal) closeOutcomeModal();
+        });
+        stopReasonModal.addEventListener("click", event => {
+            if (event.target === stopReasonModal) closeStopReasonModal();
         });
         interviewSessionModal.addEventListener("click", event => {
             if (event.target === interviewSessionModal) closeInterviewSessionModal();
@@ -791,13 +1061,16 @@
         });
         document.addEventListener("keydown", event => {
             if (event.key === "Escape") {
-                [submitModal, interviewSessionModal, descriptionModal, explanationModal, emailModal, portfolioModal].forEach(modal => {
+                [submitModal, newCompanyModal, outcomeModal, stopReasonModal, interviewSessionModal, descriptionModal, explanationModal, emailModal, portfolioModal].forEach(modal => {
                     if (!modal.classList.contains("hidden")) closeModal(modal);
                 });
             }
         });
 
         if ({{ show_submit_modal|yesno:"true,false" }}) openSubmitModal();
+        if ({{ show_new_company_modal|yesno:"true,false" }}) openNewCompanyModal();
+        if ({{ show_outcome_modal|yesno:"true,false" }}) openOutcomeModal();
+        if ({{ show_stop_reason_modal|yesno:"true,false" }}) openStopReasonModal();
         if ({{ show_interview_session_modal|yesno:"true,false" }}) openInterviewSessionModal();
     });
 </script>

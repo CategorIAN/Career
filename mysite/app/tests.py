@@ -5957,6 +5957,12 @@ class JobPostingsPageTests(TestCase):
         self.assertContains(response, "Edit Posting")
         self.assertContains(response, "Delete")
         self.assertContains(response, 'id="job-posting-apply-to"', html=False)
+        self.assertContains(response, 'id="job-posting-see-application"', html=False)
+        self.assertContains(
+            response,
+            f'data-application-id="{apply_in_progress.application.pk}"',
+            html=False,
+        )
         self.assertNotContains(response, 'id="job-posting-ai-recommend-apply"', html=False)
         self.assertContains(response, "AI Evaluate")
         self.assertContains(response, 'class="job-posting-apply-to-field"', html=False)
@@ -6154,7 +6160,7 @@ class JobPostingsPageTests(TestCase):
         self.assertContains(response, "AI evaluation completed.")
 
     def test_job_postings_can_create_an_application(self) -> None:
-        """Verifies the expected behavior."""
+        """Creates at most one application for a job posting."""
         job_posting = JobPosting.objects.create(
             title="Data Engineer",
             company_name="Example Co",
@@ -6168,6 +6174,14 @@ class JobPostingsPageTests(TestCase):
         self.assertRedirects(response, reverse("job_postings"))
         application = Application.objects.get(job_posting=job_posting)
         self.assertEqual(application.job_posting, job_posting)
+
+        response = self.client.post(
+            reverse("job_postings"),
+            {"job_posting_id": job_posting.pk, "action": "create_application"},
+        )
+
+        self.assertRedirects(response, reverse("job_postings"))
+        self.assertEqual(Application.objects.filter(job_posting=job_posting).count(), 1)
 
     def test_job_postings_drag_drop_endpoint_updates_apply_to(self) -> None:
         """Verifies the expected behavior."""
@@ -6427,7 +6441,7 @@ class JobApplicationsPageTests(TestCase):
         self.assertContains(response, "Latest email: No emails")
         self.assertContains(
             response,
-            'class="utility-card job-application-card open-application-detail job-application-card-outcome-discrepancy"',
+            'class="utility-card job-application-card job-application-card-outcome-discrepancy"',
             html=False,
         )
         self.assertContains(response, "Application Issue")
@@ -6486,8 +6500,8 @@ class JobApplicationsPageTests(TestCase):
         self.assertContains(response, "To Apply (No Company Saved)")
         self.assertEqual(response.content.decode().count('class="job-application-group"'), 1)
 
-    def test_job_application_modal_renders_description_and_saves_company(self) -> None:
-        """Verifies the expected behavior."""
+    def test_application_details_renders_description_and_saves_company(self) -> None:
+        """Moves the application company workflow from the card modal to details."""
         company = Company.objects.create(name="Example Co")
         application = Application.objects.create(
             job_posting=JobPosting.objects.create(
@@ -6498,73 +6512,49 @@ class JobApplicationsPageTests(TestCase):
             company=company,
         )
 
-        page_response = self.client.get(reverse("job_applications"))
+        modal_response = self.client.get(reverse("job_applications"))
+        details_url = f"{reverse('application_details')}?application_id={application.pk}"
+        page_response = self.client.get(details_url)
 
-        self.assertContains(page_response, 'id="application-detail-modal"', html=False)
-        self.assertContains(page_response, ">See Details</a>", html=False)
+        self.assertNotContains(modal_response, 'id="application-detail-modal"', html=False)
+        self.assertNotContains(modal_response, 'id="application-company-search"', html=False)
         self.assertContains(
-            page_response,
-            'data-application-details-url="/application-details/"',
+            modal_response,
+            f'href="{details_url}"',
             html=False,
         )
-        self.assertContains(page_response, 'id="application-company-search"', html=False)
-        self.assertContains(page_response, "Search Company")
-        self.assertContains(page_response, ">Save</button>", html=False)
+        self.assertContains(page_response, 'id="application-add-company-toggle"', html=False)
+        self.assertContains(page_response, ">Example Co</button>", html=False)
+        self.assertContains(page_response, ">Add Existing</button>", html=False)
+        self.assertContains(page_response, ">Add New</button>", html=False)
         self.assertContains(
             page_response,
-            'class="application-company-search autofill-blocked"',
-            html=False,
-        )
-        self.assertContains(
-            page_response,
-            'autocomplete="new-password"',
-            html=False,
-        )
-        self.assertContains(page_response, 'list="application-company-options"', html=False)
-        self.assertContains(page_response, 'id="application-company-id"', html=False)
-        self.assertContains(
-            page_response,
-            'data-job-posting-company-name="Example Co"',
+            'id="application-add-company-menu"',
             html=False,
         )
         self.assertContains(
             page_response,
-            'data-application-company-name="Example Co"',
-            html=False,
-        )
-        self.assertContains(page_response, 'id="application-detail-company"', html=False)
-        self.assertContains(
-            page_response,
-            'id="application-detail-last-applied"',
+            'class="application-company-status-button has-company"',
             html=False,
         )
         self.assertContains(
             page_response,
-            'id="application-stop-reason"',
+            '<strong>Last Applied:</strong>',
             html=False,
         )
-        self.assertContains(
-            page_response,
-            'detailCompany.textContent = card.dataset.applicationCompanyName || "Unknown";',
-            html=False,
-        )
-        self.assertContains(page_response, "const syncCompanyId", html=False)
-        self.assertContains(page_response, 'data-description="# Role', html=False)
-        self.assertContains(page_response, "const renderMarkdown = markdown", html=False)
+        self.assertContains(page_response, "const addCompanyToggle", html=False)
 
         response = self.client.post(
-            reverse("job_applications"),
+            details_url,
             {
-                "application_id": application.pk,
+                "add_existing_company": "1",
                 "company": company.pk,
-                "stop_reason": Application.StopReason.OTHER,
             },
         )
 
-        self.assertRedirects(response, reverse("job_applications"))
+        self.assertRedirects(response, details_url)
         application.refresh_from_db()
         self.assertEqual(application.company, company)
-        self.assertEqual(application.stop_reason, Application.StopReason.OTHER)
 
     def test_application_details_page_shows_application_title(self) -> None:
         """Verifies the expected behavior."""
@@ -6808,8 +6798,8 @@ class JobApplicationsPageTests(TestCase):
         application.refresh_from_db()
         self.assertIsNone(application.submitted)
 
-    def test_job_application_modal_shows_company_last_applied_in_days(self) -> None:
-        """Verifies the expected behavior."""
+    def test_application_details_shows_company_last_applied_in_days(self) -> None:
+        """Shows company application recency on the details page."""
         company = Company.objects.create(name="Applied Company")
         Application.objects.create(
             job_posting=JobPosting.objects.create(
@@ -6820,21 +6810,32 @@ class JobApplicationsPageTests(TestCase):
             submitted=timezone.now() - timedelta(days=5),
         )
 
-        response = self.client.get(reverse("job_applications"))
+        current_application = Application.objects.create(
+            job_posting=JobPosting.objects.create(
+                title="Current Application",
+                company_name="Applied Company",
+            ),
+            company=company,
+        )
+        response = self.client.get(
+            reverse("application_details"),
+            {"application_id": current_application.pk},
+        )
 
         self.assertContains(
             response,
-            'data-application-company-last-applied-days="5"',
+            "Last Applied:</strong>",
             html=False,
         )
+        self.assertContains(response, "5 days")
         self.assertContains(
             response,
             "application-last-applied-recent",
             html=False,
         )
 
-    def test_job_application_can_create_and_attach_a_new_company(self) -> None:
-        """Verifies the expected behavior."""
+    def test_application_details_can_create_and_attach_a_new_company(self) -> None:
+        """Creates and attaches a company from Application Details."""
         application = Application.objects.create(
             job_posting=JobPosting.objects.create(
                 title="Software Engineer",
@@ -6842,28 +6843,59 @@ class JobApplicationsPageTests(TestCase):
             )
         )
 
-        page_response = self.client.get(reverse("job_applications"))
+        details_url = f"{reverse('application_details')}?application_id={application.pk}"
+        page_response = self.client.get(details_url)
 
-        self.assertContains(page_response, ">Save New</button>", html=False)
+        self.assertContains(page_response, ">Add New</button>", html=False)
         self.assertContains(
             page_response,
-            'id="application-new-company-panel"',
+            'id="application-new-company-modal"',
             html=False,
         )
         self.assertContains(page_response, "Add New Company")
 
         response = self.client.post(
-            reverse("job_applications"),
+            details_url,
             {
-                "application_id": application.pk,
                 "add_new_company": "1",
                 "new-company-name": "New Company",
             },
         )
 
-        self.assertRedirects(response, reverse("job_applications"))
+        self.assertRedirects(response, details_url)
         application.refresh_from_db()
         self.assertEqual(application.company.name, "New Company")
+
+    def test_application_details_saves_stop_reason(self) -> None:
+        """Saves the stop reason from the Application Details modal."""
+        application = Application.objects.create(
+            job_posting=JobPosting.objects.create(
+                title="Software Engineer",
+                company_name="Example Co",
+            )
+        )
+        details_url = f"{reverse('application_details')}?application_id={application.pk}"
+
+        page_response = self.client.get(details_url)
+
+        self.assertContains(page_response, 'id="application-stop-reason-button"', html=False)
+        self.assertContains(page_response, "Stop?")
+        self.assertContains(page_response, 'id="application-stop-reason-modal"', html=False)
+
+        response = self.client.post(
+            details_url,
+            {
+                "save_stop_reason": "1",
+                "stop_reason": Application.StopReason.NO_LONGER_INTERESTED,
+            },
+        )
+
+        self.assertRedirects(response, details_url)
+        application.refresh_from_db()
+        self.assertEqual(
+            application.stop_reason,
+            Application.StopReason.NO_LONGER_INTERESTED,
+        )
 
 
 class ApplicationEmailModelTests(TestCase):
@@ -7156,6 +7188,10 @@ class EmailsPageTests(TestCase):
         self.assertContains(response, 'id="email-preview-modal"', html=False)
         self.assertContains(response, 'id="email-preview-modal-html"', html=False)
         self.assertContains(response, 'class="email-preview-button"', html=False)
+        self.assertContains(response, 'createFilter("Search application", "Job title")', html=False)
+        self.assertContains(response, 'createFilter("Search company", "Company name")', html=False)
+        self.assertContains(response, 'applicationFilter.addEventListener("input", filterApplications)', html=False)
+        self.assertContains(response, 'companyFilter.addEventListener("input", filterApplications)', html=False)
         self.assertContains(
             response,
             'data-html-body="&lt;p&gt;This is a &lt;strong&gt;recent&lt;/strong&gt; opportunity.&lt;/p&gt;"',

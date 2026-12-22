@@ -2048,7 +2048,16 @@ def job_postings_view(request: Any) -> Any:
                 job_posting.expired = False
                 job_posting.save(update_fields=["expired"])
             elif job_posting is not None and action == "create_application":
-                Application.objects.get_or_create(job_posting=job_posting)
+                application, created = Application.objects.get_or_create(
+                    job_posting=job_posting
+                )
+                if created:
+                    messages.success(request, "Application created.")
+                else:
+                    messages.info(
+                        request,
+                        "An application already exists for this job posting.",
+                    )
             elif job_posting is not None and action == "evaluate_job_posting":
                 try:
                     evaluation = evaluate_job_posting(job_posting)
@@ -2308,33 +2317,6 @@ def email_application_options_view(request: Any, message_id: Any) -> Any:
 
 def job_applications_view(request: Any) -> Any:
     """Executes this callable."""
-    application_company_form = ApplicationCompanyForm()
-    new_company_form = CompanyForm(prefix="new-company")
-    show_application_modal_id = None
-    show_new_company_modal_id = None
-    if request.method == "POST":
-        application_id = request.POST.get("application_id", "").strip()
-        application = Application.objects.filter(pk=application_id).first()
-        if "add_new_company" in request.POST and application is not None:
-            new_company_form = CompanyForm(request.POST, prefix="new-company")
-            if new_company_form.is_valid():
-                company = new_company_form.save()
-                create_company_search_paths(company)
-                application.company = company
-                application.save(update_fields=["company"])
-                return redirect("job_applications")
-            show_application_modal_id = application.pk
-            show_new_company_modal_id = application.pk
-        elif application is not None:
-            application_company_form = ApplicationCompanyForm(
-                request.POST,
-                instance=application,
-            )
-            if application_company_form.is_valid():
-                application_company_form.save()
-                return redirect("job_applications")
-            show_application_modal_id = application.pk
-
     companies = Company.objects.annotate(
         last_applied_submitted=Max("applications__submitted")
     )
@@ -2387,11 +2369,6 @@ def job_applications_view(request: Any) -> Any:
             "stopped_applications": applications.exclude(
                 stop_reason=""
             ).order_by("-created", "-pk"),
-            "application_company_form": application_company_form,
-            "new_company_form": new_company_form,
-            "show_application_modal_id": show_application_modal_id,
-            "show_new_company_modal_id": show_new_company_modal_id,
-            "all_companies": Company.objects.order_by("name", "pk"),
         },
     )
 
@@ -2448,10 +2425,51 @@ def application_details_view(request: Any) -> Any:
     )
     cover_letter_form = ApplicationCoverLetterForm(instance=application)
     application_progress_form = ApplicationProgressForm(instance=application)
+    application_company_form = ApplicationCompanyForm(instance=application)
+    new_company_form = CompanyForm(prefix="new-company")
     interview_session_form = InterviewPracticeSessionForm(application=application)
     show_interview_session_modal = False
+    show_new_company_modal = False
+    show_outcome_modal = False
+    show_stop_reason_modal = False
+    details_url = f"{reverse('application_details')}?application_id={application.pk}"
     if request.method == "POST":
-        if "save_submitted" in request.POST:
+        if "add_new_company" in request.POST:
+            new_company_form = CompanyForm(request.POST, prefix="new-company")
+            if new_company_form.is_valid():
+                with transaction.atomic():
+                    company = new_company_form.save()
+                    create_company_search_paths(company)
+                    application.company = company
+                    application.save(update_fields=["company"])
+                messages.success(request, "Company created and attached to the application.")
+                return redirect(details_url)
+            show_new_company_modal = True
+        elif (
+            "add_existing_company" in request.POST
+            or "save_application_company" in request.POST
+        ):
+            application_company_form = ApplicationCompanyForm(
+                request.POST,
+                instance=application,
+            )
+            if application_company_form.is_valid():
+                application_company_form.save()
+                messages.success(request, "Company attached to the application.")
+                return redirect(details_url)
+        elif "save_stop_reason" in request.POST:
+            stop_reason = request.POST.get("stop_reason", "")
+            valid_stop_reasons = {
+                value for value, _ in Application.StopReason.choices
+            }
+            if stop_reason in valid_stop_reasons:
+                application.stop_reason = stop_reason
+                application.save(update_fields=["stop_reason"])
+                messages.success(request, "Stop reason saved.")
+                return redirect(details_url)
+            messages.error(request, "Choose a valid stop reason.")
+            show_stop_reason_modal = True
+        elif "save_submitted" in request.POST:
             submitted_form = ApplicationSubmittedForm(request.POST)
             if submitted_form.is_valid():
                 submitted_date = submitted_form.cleaned_data["submitted_date"]
@@ -2472,7 +2490,10 @@ def application_details_view(request: Any) -> Any:
                 return redirect(
                     f"{reverse('application_details')}?application_id={application.pk}"
                 )
-        elif "save_application_progress" in request.POST:
+        elif (
+            "save_application_progress" in request.POST
+            or "save_application_outcome" in request.POST
+        ):
             application_progress_form = ApplicationProgressForm(
                 request.POST,
                 instance=application,
@@ -2483,6 +2504,7 @@ def application_details_view(request: Any) -> Any:
                 return redirect(
                     f"{reverse('application_details')}?application_id={application.pk}"
                 )
+            show_outcome_modal = "save_application_outcome" in request.POST
         elif "start_interview_practice" in request.POST:
             interview_session_form = InterviewPracticeSessionForm(
                 request.POST,
@@ -2571,9 +2593,24 @@ def application_details_view(request: Any) -> Any:
             "submitted_form": submitted_form,
             "cover_letter_form": cover_letter_form,
             "application_progress_form": application_progress_form,
+            "application_stage_choices": Application.Stage.choices,
+            "application_stage_min": Application.Stage.SUBMITTED,
+            "application_stage_max": Application.Stage.INTERVIEWED,
+            "application_company_form": application_company_form,
+            "new_company_form": new_company_form,
+            "all_companies": Company.objects.order_by("name", "pk"),
+            "company_last_applied_days": (
+                application.company.last_applied_days
+                if application.company_id
+                else None
+            ),
             "interview_session_form": interview_session_form,
             "show_interview_session_modal": show_interview_session_modal,
             "show_submit_modal": show_submit_modal,
+            "show_new_company_modal": show_new_company_modal,
+            "show_outcome_modal": show_outcome_modal,
+            "show_stop_reason_modal": show_stop_reason_modal,
+            "stop_reason_choices": Application.StopReason.choices,
             "application_email_threads": application_email_threads,
             "email_type_choices": ApplicationEmail.EmailType.choices,
             "interview_practice_sessions": application.interview_practice_sessions.select_related(

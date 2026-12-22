@@ -13,6 +13,7 @@
         data-ai-recommend-apply="{{ job_posting.ai_recommend_apply|yesno:'true,false,unknown' }}"
         data-apply-to="{{ job_posting.apply_to|yesno:'true,false,unknown' }}"
         data-expired="{{ job_posting.expired|yesno:'true,false' }}"
+        data-application-id="{{ job_posting.application.pk|default_if_none:'' }}"
         data-update-apply-to-url="{% url 'update_job_posting_apply_to' job_posting.pk %}"
         aria-label="View {{ job_posting }}"
     >

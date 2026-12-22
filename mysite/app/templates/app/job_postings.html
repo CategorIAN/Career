@@ -367,6 +367,7 @@
                     <input id="job-posting-decision-id" type="hidden" name="job_posting_id">
                     <input id="job-posting-decision-action" type="hidden" name="action">
                     <button id="job-posting-create-application" type="submit" class="copy-button">Create Application</button>
+                    <a id="job-posting-see-application" class="copy-button" target="_blank" rel="noopener noreferrer" hidden>See Application</a>
                     <button id="job-posting-ai-evaluate-button" type="submit" class="copy-button">AI Evaluate</button>
                     <button id="job-posting-mark-expired" type="submit" class="copy-button">Mark Expired</button>
                 </form>
@@ -426,8 +427,10 @@
         const editUrl = document.getElementById("id_edit-posting-url");
         const editDescription = document.getElementById("id_edit-posting-description");
         const createApplicationButton = document.getElementById("job-posting-create-application");
+        const seeApplication = document.getElementById("job-posting-see-application");
         const aiEvaluateButton = document.getElementById("job-posting-ai-evaluate-button");
         const markExpiredButton = document.getElementById("job-posting-mark-expired");
+        const applicationDetailsUrl = "{% url 'application_details' %}";
         const closeAddPostingModal = () => {
             addPostingModal.classList.add("hidden");
             document.body.classList.remove("modal-open");
@@ -502,6 +505,15 @@
             seePosting.hidden = !card.dataset.url;
             decisionId.value = card.dataset.jobPostingId;
             decisionAction.value = "";
+            const applicationId = card.dataset.applicationId;
+            const hasApplication = Boolean(applicationId);
+            createApplicationButton.hidden = hasApplication;
+            seeApplication.hidden = !hasApplication;
+            if (hasApplication) {
+                seeApplication.href = `${applicationDetailsUrl}?application_id=${encodeURIComponent(applicationId)}`;
+            } else {
+                seeApplication.removeAttribute("href");
+            }
             applyToSelect.value = card.dataset.applyTo;
             markExpiredButton.textContent = card.dataset.expired === "true"
                 ? "Unmark Expired"

@@ -15,9 +15,11 @@
     }
 
     .job-application-card {
+        display: block;
         margin-bottom: 0;
         position: relative;
-        cursor: pointer;
+        color: inherit;
+        text-decoration: none;
     }
 
     .job-application-card-outcome-discrepancy {
@@ -211,17 +213,9 @@
         <h2 id="{{ heading|slugify }}-heading">{{ heading }}</h2>
         <div class="job-application-card-grid">
             {% for application in to_apply_applications %}
-                <article
-                    class="utility-card job-application-card open-application-detail{% if application.has_email_outcome_discrepancy %} job-application-card-outcome-discrepancy{% endif %}"
-                    role="button"
-                    tabindex="0"
-                    data-application-id="{{ application.pk }}"
-                    data-title="{{ application.job_posting.title|escape }}"
-                    data-description="{{ application.job_posting.description|escape }}"
-                    data-job-posting-company-name="{{ application.job_posting.company_name|escape }}"
-                    data-application-company-name="{{ application.company.name|default:''|escape }}"
-                    data-application-company-last-applied-days="{{ application.company.last_applied_days|default_if_none:'' }}"
-                    data-application-stop-reason="{{ application.stop_reason|escape }}"
+                <a
+                    class="utility-card job-application-card{% if application.has_email_outcome_discrepancy %} job-application-card-outcome-discrepancy{% endif %}"
+                    href="{% url 'application_details' %}?application_id={{ application.pk }}"
                     aria-label="View {{ application }}"
                 >
                     <h3>{{ application.job_posting.title }}</h3>
@@ -231,7 +225,7 @@
                     {% if application.stop_reason %}
                         <span class="job-application-stop-reason">{{ application.get_stop_reason_display }}</span>
                     {% endif %}
-                </article>
+                </a>
             {% endfor %}
         </div>
     </section>
@@ -244,17 +238,9 @@
             <h2 id="{{ heading|slugify }}-heading">{{ heading }}</h2>
             <div class="job-application-card-grid">
                 {% for application in applied_applications %}
-                <article
-                    class="utility-card job-application-card open-application-detail{% if application.has_email_outcome_discrepancy %} job-application-card-outcome-discrepancy{% endif %}"
-                    role="button"
-                    tabindex="0"
-                    data-application-id="{{ application.pk }}"
-                    data-title="{{ application.job_posting.title|escape }}"
-                    data-description="{{ application.job_posting.description|escape }}"
-                    data-job-posting-company-name="{{ application.job_posting.company_name|escape }}"
-                    data-application-company-name="{{ application.company.name|default:''|escape }}"
-                    data-application-company-last-applied-days="{{ application.company.last_applied_days|default_if_none:'' }}"
-                    data-application-stop-reason="{{ application.stop_reason|escape }}"
+                <a
+                    class="utility-card job-application-card{% if application.has_email_outcome_discrepancy %} job-application-card-outcome-discrepancy{% endif %}"
+                    href="{% url 'application_details' %}?application_id={{ application.pk }}"
                     aria-label="View {{ application }}"
                 >
                     <h3>{{ application.job_posting.title }}</h3>
@@ -264,7 +250,7 @@
                     {% if application.stop_reason %}
                         <span class="job-application-stop-reason">{{ application.get_stop_reason_display }}</span>
                     {% endif %}
-                </article>
+                </a>
                 {% endfor %}
             </div>
         </section>
@@ -276,17 +262,9 @@
         <h2 id="stopped-heading">Stopped</h2>
         <div class="job-application-card-grid">
             {% for application in stopped_applications %}
-                <article
-                    class="utility-card job-application-card open-application-detail{% if application.has_email_outcome_discrepancy %} job-application-card-outcome-discrepancy{% endif %}"
-                    role="button"
-                    tabindex="0"
-                    data-application-id="{{ application.pk }}"
-                    data-title="{{ application.job_posting.title|escape }}"
-                    data-description="{{ application.job_posting.description|escape }}"
-                    data-job-posting-company-name="{{ application.job_posting.company_name|escape }}"
-                    data-application-company-name="{{ application.company.name|default:''|escape }}"
-                    data-application-company-last-applied-days="{{ application.company.last_applied_days|default_if_none:'' }}"
-                    data-application-stop-reason="{{ application.stop_reason|escape }}"
+                <a
+                    class="utility-card job-application-card{% if application.has_email_outcome_discrepancy %} job-application-card-outcome-discrepancy{% endif %}"
+                    href="{% url 'application_details' %}?application_id={{ application.pk }}"
                     aria-label="View {{ application }}"
                 >
                     <h3>{{ application.job_posting.title }}</h3>
@@ -296,226 +274,11 @@
                     {% if application.stop_reason %}
                         <span class="job-application-stop-reason">{{ application.get_stop_reason_display }}</span>
                     {% endif %}
-                </article>
+                </a>
             {% endfor %}
         </div>
     </section>
     {% endif %}
 </section>
 
-<div
-    id="application-detail-modal"
-    class="modal hidden"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="application-detail-title"
-    data-application-details-url="{% url 'application_details' %}"
->
-    <div class="modal-content">
-        <button id="application-detail-close" type="button" aria-label="Close">&times;</button>
-        <div class="application-detail-header">
-            <div class="application-detail-title-row">
-                <h2 id="application-detail-title"></h2>
-                <a
-                    id="application-see-details"
-                    class="application-see-details-button"
-                    href="#"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >See Details</a>
-            </div>
-            <form id="application-company-form" class="application-company-form" method="post">
-                {% csrf_token %}
-                <input id="application-company-application-id" type="hidden" name="application_id">
-                <label for="application-company-search">Search Company</label>
-                <input
-                    id="application-company-search"
-                    type="text"
-                    list="application-company-options"
-                    placeholder="Search companies"
-                    autocomplete="new-password"
-                    class="application-company-search autofill-blocked"
-                    data-form-type="other"
-                    data-lpignore="true"
-                    data-1p-ignore="true"
-                    data-bwignore="true"
-                    readonly="readonly"
-                >
-                <datalist id="application-company-options">
-                    {% for company in all_companies %}
-                        <option value="{{ company.name }}" data-company-id="{{ company.pk }}"></option>
-                    {% endfor %}
-                </datalist>
-                <input id="application-company-id" type="hidden" name="company">
-                <button type="submit">Save</button>
-                <button id="application-save-new-company" type="button">Save New</button>
-                {{ application_company_form.company.errors }}
-                <p class="application-linked-company-row">
-                    <span><strong>Company:</strong> <span id="application-detail-company">Unknown</span></span>
-                    <span><strong>Last Applied:</strong> <span id="application-detail-last-applied">Never</span></span>
-                </p>
-                <div class="application-stop-reason-row">
-                    <label for="application-stop-reason">Stop reason</label>
-                    {{ application_company_form.stop_reason }}
-                    <button type="submit">Save Stop Reason</button>
-                    {{ application_company_form.stop_reason.errors }}
-                </div>
-            </form>
-        </div>
-        <div id="application-detail-description" class="application-detail-description"></div>
-    </div>
-    <aside id="application-new-company-panel" class="application-new-company-panel hidden" aria-labelledby="application-new-company-title">
-        <button id="application-new-company-close" type="button" aria-label="Close Add New Company">&times;</button>
-        <h2 id="application-new-company-title">Add New Company</h2>
-        <form method="post">
-            {% csrf_token %}
-            <input id="application-new-company-application-id" type="hidden" name="application_id">
-            <div class="application-new-company-form-grid">
-                {% for field in new_company_form %}
-                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                    <div>{{ field.errors }}{{ field }}</div>
-                {% endfor %}
-                <button type="submit" name="add_new_company" value="1">Save</button>
-            </div>
-        </form>
-    </aside>
-</div>
-
-<script>
-    document.addEventListener("DOMContentLoaded", () => {
-        window.setTimeout(() => {
-            document.querySelectorAll(".autofill-blocked").forEach(input => {
-                input.removeAttribute("readonly");
-            });
-        }, 100);
-        const detailModal = document.getElementById("application-detail-modal");
-        const detailTitle = document.getElementById("application-detail-title");
-        const detailCompany = document.getElementById("application-detail-company");
-        const detailLastApplied = document.getElementById("application-detail-last-applied");
-        const seeDetailsLink = document.getElementById("application-see-details");
-        const detailDescription = document.getElementById("application-detail-description");
-        const newCompanyPanel = document.getElementById("application-new-company-panel");
-        const applicationIdInput = document.getElementById("application-company-application-id");
-        const newCompanyApplicationIdInput = document.getElementById(
-            "application-new-company-application-id"
-        );
-        const companySearch = document.getElementById("application-company-search");
-        const companyIdInput = document.getElementById("application-company-id");
-        const stopReasonInput = document.getElementById("application-stop-reason");
-        const companyOptions = document.querySelectorAll("#application-company-options option");
-        const saveNewCompanyButton = document.getElementById("application-save-new-company");
-        const companyIdByName = new Map(
-            Array.from(companyOptions).map(option => [
-                option.value,
-                option.dataset.companyId,
-            ])
-        );
-        const escapeHtml = value => value
-            .replaceAll("&", "&amp;")
-            .replaceAll("<", "&lt;")
-            .replaceAll(">", "&gt;")
-            .replaceAll('"', "&quot;")
-            .replaceAll("'", "&#39;");
-        const renderInlineMarkdown = value => escapeHtml(value)
-            .replace(/`([^`]+)`/g, "<code>$1</code>")
-            .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-            .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-            .replace(
-                /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-                '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
-            );
-        const renderMarkdown = markdown => markdown
-            .split(/\r?\n/)
-            .map(line => {
-                if (/^###\s+/.test(line)) return `<h5>${renderInlineMarkdown(line.slice(4))}</h5>`;
-                if (/^##\s+/.test(line)) return `<h4>${renderInlineMarkdown(line.slice(3))}</h4>`;
-                if (/^#\s+/.test(line)) return `<h3>${renderInlineMarkdown(line.slice(2))}</h3>`;
-                if (/^[-*]\s+/.test(line)) return `<li>${renderInlineMarkdown(line.slice(2))}</li>`;
-                if (!line.trim()) return "";
-                return `<p>${renderInlineMarkdown(line)}</p>`;
-            })
-            .join("")
-            .replace(/(<li>.*?<\/li>)+/g, match => `<ul>${match}</ul>`);
-        const syncCompanyId = () => {
-            companyIdInput.value = companyIdByName.get(companySearch.value) || "";
-        };
-        const closeDetailModal = () => {
-            detailModal.classList.add("hidden");
-            detailModal.classList.remove("new-company-open");
-            newCompanyPanel.classList.add("hidden");
-            document.body.classList.remove("modal-open");
-        };
-        const closeNewCompanyPanel = () => {
-            detailModal.classList.remove("new-company-open");
-            newCompanyPanel.classList.add("hidden");
-        };
-        const openNewCompanyPanel = () => {
-            newCompanyApplicationIdInput.value = applicationIdInput.value;
-            detailModal.classList.add("new-company-open");
-            newCompanyPanel.classList.remove("hidden");
-        };
-        const openDetailModal = card => {
-            detailTitle.textContent = card.dataset.title;
-            detailCompany.textContent = card.dataset.applicationCompanyName || "Unknown";
-            const lastAppliedDays = Number.parseInt(
-                card.dataset.applicationCompanyLastAppliedDays,
-                10
-            );
-            const hasLastApplied = Number.isInteger(lastAppliedDays);
-            detailLastApplied.textContent = hasLastApplied ? `${lastAppliedDays} days` : "Never";
-            detailLastApplied.classList.toggle(
-                "application-last-applied-recent",
-                hasLastApplied && lastAppliedDays <= 30
-            );
-            detailDescription.innerHTML = renderMarkdown(
-                card.dataset.description || "No job description is available."
-            );
-            applicationIdInput.value = card.dataset.applicationId;
-            seeDetailsLink.href = `${detailModal.dataset.applicationDetailsUrl}?application_id=${encodeURIComponent(card.dataset.applicationId)}`;
-            companySearch.value = card.dataset.jobPostingCompanyName;
-            syncCompanyId();
-            stopReasonInput.value = card.dataset.applicationStopReason;
-            closeNewCompanyPanel();
-            detailModal.classList.remove("hidden");
-            document.body.classList.add("modal-open");
-        };
-
-        document.querySelectorAll(".open-application-detail").forEach(card => {
-            card.addEventListener("click", () => openDetailModal(card));
-            card.addEventListener("keydown", event => {
-                if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openDetailModal(card);
-                }
-            });
-        });
-        companySearch.addEventListener("input", syncCompanyId);
-        companySearch.addEventListener("change", syncCompanyId);
-        document.getElementById("application-company-form").addEventListener("submit", syncCompanyId);
-        document.getElementById("application-detail-close").addEventListener("click", closeDetailModal);
-        saveNewCompanyButton.addEventListener("click", openNewCompanyPanel);
-        document.getElementById("application-new-company-close").addEventListener("click", closeNewCompanyPanel);
-        detailModal.addEventListener("click", event => {
-            if (event.target === detailModal) closeDetailModal();
-        });
-        document.addEventListener("keydown", event => {
-            if (event.key === "Escape" && !detailModal.classList.contains("hidden")) {
-                closeDetailModal();
-            }
-        });
-
-        const invalidApplicationId = "{{ show_application_modal_id|default:'' }}";
-        if (invalidApplicationId) {
-            const card = document.querySelector(
-                `.open-application-detail[data-application-id="${invalidApplicationId}"]`
-            );
-            if (card) {
-                openDetailModal(card);
-                if ("{{ show_new_company_modal_id|default:'' }}") {
-                    openNewCompanyPanel();
-                }
-            }
-        }
-    });
-</script>
 {% endblock %}

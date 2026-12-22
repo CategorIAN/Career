@@ -133,6 +133,28 @@
         gap: 0.75rem;
     }
 
+    .email-application-filters {
+        display: grid;
+        gap: 0.65rem;
+        margin: 1rem 0;
+    }
+
+    .email-application-filters label {
+        display: grid;
+        gap: 0.25rem;
+        font-weight: 600;
+    }
+
+    .email-application-filters input {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .email-application-filter-empty {
+        margin: 0;
+        color: #555;
+    }
+
     .email-application-choice {
         padding: 0.85rem;
         border: 1px solid #bbb;
@@ -330,11 +352,33 @@
                 panelContent.append(message, form);
                 return;
             }
+            const filters = document.createElement("div");
+            filters.className = "email-application-filters";
+
+            const createFilter = (labelText, placeholder) => {
+                const label = document.createElement("label");
+                label.textContent = labelText;
+                const input = document.createElement("input");
+                input.type = "search";
+                input.placeholder = placeholder;
+                input.autocomplete = "off";
+                label.append(input);
+                filters.append(label);
+                return input;
+            };
+
+            const applicationFilter = createFilter("Search application", "Job title");
+            const companyFilter = createFilter("Search company", "Company name");
             const list = document.createElement("div");
             list.className = "email-application-list";
+            const empty = document.createElement("p");
+            empty.className = "email-application-filter-empty hidden";
+            empty.textContent = "No applications match those filters.";
             data.applications.forEach(application => {
                 const choice = document.createElement("article");
                 choice.className = "email-application-choice";
+                choice.dataset.applicationName = application.title.toLocaleLowerCase();
+                choice.dataset.companyName = application.company.toLocaleLowerCase();
                 if (application.sender_match) choice.classList.add("sender-match");
 
                 const title = document.createElement("h3");
@@ -376,8 +420,28 @@
             });
             if (!data.applications.length) {
                 list.textContent = "No applications are available.";
+            } else {
+                const filterApplications = () => {
+                    const applicationQuery = applicationFilter.value.trim().toLocaleLowerCase();
+                    const companyQuery = companyFilter.value.trim().toLocaleLowerCase();
+                    let visibleCount = 0;
+
+                    list.querySelectorAll(".email-application-choice").forEach(choice => {
+                        const matchesApplication = !applicationQuery
+                            || choice.dataset.applicationName.includes(applicationQuery);
+                        const matchesCompany = !companyQuery
+                            || choice.dataset.companyName.includes(companyQuery);
+                        const visible = matchesApplication && matchesCompany;
+                        choice.classList.toggle("hidden", !visible);
+                        if (visible) visibleCount += 1;
+                    });
+                    empty.classList.toggle("hidden", visibleCount !== 0);
+                };
+
+                applicationFilter.addEventListener("input", filterApplications);
+                companyFilter.addEventListener("input", filterApplications);
             }
-            panelContent.append(list);
+            panelContent.append(filters, empty, list);
         };
 
         const openPanel = async row => {
